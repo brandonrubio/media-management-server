@@ -1,0 +1,22 @@
+# docker compose up -d --build
+#
+# Put MEDIA_AUTH_USER and MEDIA_AUTH_PASSWORD in a .env file next to this
+# file (never commit it). Leave them empty only on a network you trust.
+services:
+  media-server:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      MEDIA_AUTH_USER: ${MEDIA_AUTH_USER:-}
+      MEDIA_AUTH_PASSWORD: ${MEDIA_AUTH_PASSWORD:-}
+      MEDIA_MAX_UPLOAD_MB: ${MEDIA_MAX_UPLOAD_MB:-64}
+    ports:
+      # VPS: only the local reverse proxy (Caddy, nginx) should reach the app.
+      # LAN: change to "8080:8080" so other devices can connect.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - media-data:/data
+
+volumes:
+  media-data:

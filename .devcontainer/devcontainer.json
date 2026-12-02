@@ -1,0 +1,23 @@
+{
+  "name": "media-management-server",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "vscode",
+  "updateRemoteUserUID": true,
+  "forwardPorts": [8080],
+  "containerEnv": {
+    "MEDIA_BIND": "0.0.0.0:8080",
+    "MEDIA_DATA_DIR": "${containerWorkspaceFolder}/data"
+  },
+  "mounts": [
+    "source=media-mgmt-cargo-registry,target=/usr/local/cargo/registry,type=volume"
+  ],
+  "postCreateCommand": "sudo chown -R vscode:rustlang /usr/local/cargo/registry && cargo fetch",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml"
+      ]
+    }
+  }
+}

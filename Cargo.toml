@@ -1,0 +1,21 @@
+[package]
+name = "media-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Self-hosted inventory for books, graphic novels, films and video games"
+publish = false
+
+[dependencies]
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
