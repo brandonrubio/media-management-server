@@ -24,10 +24,13 @@ fi
 args=(--rm --init --user "$uid:$gid" -e HOME=/tmp
   -v "$PWD":/workspace -w /workspace
   -v "$registry":/usr/local/cargo/registry
-  -e MEDIA_BIND=0.0.0.0:8080 -e MEDIA_DATA_DIR=/workspace/data)
+  -e MEDIA_DATA_DIR=/workspace/data)
 [[ -t 0 ]] && args+=(-it)
 if [[ "${1:-}" == "cargo" && "${2:-}" == "run" ]]; then
-  args+=(-p "127.0.0.1:${PORT:-8080}:8080")
+  # Share the host's network instead of publishing a port: the server binds
+  # straight to localhost, so it works even where host-to-container traffic
+  # on Docker's bridge network is blocked (e.g. by firewall rules).
+  args+=(--network host -e "MEDIA_BIND=127.0.0.1:${PORT:-8080}")
 fi
 
 exec docker run "${args[@]}" "$image" "$@"
