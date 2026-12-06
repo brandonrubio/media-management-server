@@ -44,9 +44,16 @@ main:focus {
   border: 0;
 }
 
+/* Shown over the page when focused, so nothing moves when it appears. */
 .skip-link:focus {
-  display: inline-block;
-  margin-top: 0.5rem;
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  background: Canvas;
+  color: LinkText;
+  border: 3px solid;
 }
 
 nav ul,
@@ -91,9 +98,27 @@ legend {
 
 fieldset {
   margin: 0 0 1rem;
+  /* Fieldsets otherwise refuse to shrink below their content's width. */
+  min-width: 0;
 }
 
-.filters {
+.filters > fieldset > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filters > fieldset > legend {
+  flex-basis: 100%;
+}
+
+select {
+  width: auto;
+  max-width: 100%;
+}
+
+/* The filter groups sit side by side when there is room, one per line
+   otherwise. */
+.filters > fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.5rem;

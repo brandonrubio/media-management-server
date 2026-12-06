@@ -122,7 +122,7 @@ pub fn settings(page: &SettingsPage<'_>) -> String {
         }
         out.push_str("</tbody>\n</table>\n</div>\n");
     }
-    out.push_str("<form method=\"post\" action=\"/settings/tokens\">\n<fieldset>\n<legend>New token</legend>\n");
+    out.push_str("<form method=\"post\" action=\"/settings/tokens\" novalidate>\n<fieldset>\n<legend>New token</legend>\n");
     input(
         &mut out,
         "token_name",
@@ -198,7 +198,7 @@ pub fn settings(page: &SettingsPage<'_>) -> String {
             }
             out.push_str("</ul>\n");
         }
-        out.push_str("<form method=\"post\" action=\"/settings/integrations\">\n<fieldset>\n<legend>Add an integration</legend>\n");
+        out.push_str("<form method=\"post\" action=\"/settings/integrations\" novalidate>\n<fieldset>\n<legend>Add an integration</legend>\n");
         let kinds: Vec<(&str, &str)> = media_core::integrations::KINDS
             .iter()
             .map(|k| (k.key, k.label))
