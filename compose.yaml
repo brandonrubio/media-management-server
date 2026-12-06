@@ -1,22 +1,36 @@
 # docker compose up -d --build
 #
-# Put MEDIA_AUTH_USER and MEDIA_AUTH_PASSWORD in a .env file next to this
-# file (never commit it). Leave them empty only on a network you trust.
+# No .env file is used. Values come from the host's own environment and from
+# secret files:
+#
+#   export MEDIA_AUTH_USER=me
+#   mkdir -p secrets && openssl rand -base64 32 > secrets/media_auth_password
+#   chmod 600 secrets/media_auth_password
+#   docker compose up -d --build
+#
+# Leave MEDIA_AUTH_USER unset (and drop the secret) only on a network you trust.
 services:
   media-server:
     build: .
     restart: unless-stopped
     init: true
     environment:
-      MEDIA_AUTH_USER: ${MEDIA_AUTH_USER:-}
-      MEDIA_AUTH_PASSWORD: ${MEDIA_AUTH_PASSWORD:-}
-      MEDIA_MAX_UPLOAD_MB: ${MEDIA_MAX_UPLOAD_MB:-64}
+      # Passed through from the host's environment when set.
+      - MEDIA_AUTH_USER
+      - MEDIA_MAX_UPLOAD_MB
+      - MEDIA_AUTH_PASSWORD_FILE=/run/secrets/media_auth_password
+    secrets:
+      - media_auth_password
     ports:
       # VPS: only the local reverse proxy (Caddy, nginx) should reach the app.
       # LAN: change to "8080:8080" so other devices can connect.
       - "127.0.0.1:8080:8080"
     volumes:
       - media-data:/data
+
+secrets:
+  media_auth_password:
+    file: ./secrets/media_auth_password
 
 volumes:
   media-data:

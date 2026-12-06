@@ -1,0 +1,43 @@
+# systemd unit for running media-server directly on a Linux host.
+#
+#   sudo install -m 755 media-server /usr/local/bin/
+#   sudo install -m 644 deploy/media-server.service /etc/systemd/system/
+#   sudo mkdir -p /etc/media-server && sudo chmod 700 /etc/media-server
+#   openssl rand -base64 32 | sudo tee /etc/media-server/auth-password >/dev/null
+#   sudo systemctl enable --now media-server
+#
+# Configuration is plain OS environment (Environment=) plus systemd
+# credentials for secrets. Nothing reads a .env file.
+[Unit]
+Description=Media Inventory
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/media-server serve
+DynamicUser=yes
+StateDirectory=media-server
+Environment=MEDIA_BIND=127.0.0.1:8080
+Environment=MEDIA_DATA_DIR=/var/lib/media-server
+Environment=MEDIA_AUTH_USER=me
+LoadCredential=auth-password:/etc/media-server/auth-password
+Environment=MEDIA_AUTH_PASSWORD_FILE=%d/auth-password
+Restart=on-failure
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

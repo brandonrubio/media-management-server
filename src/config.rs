@@ -1,4 +1,9 @@
-//! Runtime configuration from environment variables.
+//! Runtime configuration from the operating system's environment variables.
+//!
+//! There is no `.env` file support on purpose: in production the values come
+//! from the service manager (systemd, Docker, Kubernetes). Secrets can instead
+//! be given as files with a `_FILE` suffix (e.g. `MEDIA_AUTH_PASSWORD_FILE`),
+//! which works with Docker secrets and systemd credentials.
 
 use std::path::PathBuf;
 
@@ -21,12 +26,34 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
-        Self::from_lookup(|key| std::env::var(key).ok())
+        Self::from_lookup(
+            |key| std::env::var(key).ok(),
+            |path| std::fs::read_to_string(path).map_err(|e| e.to_string()),
+        )
     }
 
-    fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
+    fn from_lookup(
+        get: impl Fn(&str) -> Option<String>,
+        read_file: impl Fn(&str) -> Result<String, String>,
+    ) -> Result<Self, String> {
         // Treat empty variables as unset, which is what compose files produce.
         let get = |key: &str| get(key).filter(|v| !v.trim().is_empty());
+        // A secret may be given directly or as `KEY_FILE` pointing at a file
+        // (trailing newlines removed), but not both.
+        let secret = |key: &str| -> Result<Option<String>, String> {
+            let file_key = format!("{key}_FILE");
+            match (get(key), get(&file_key)) {
+                (Some(_), Some(_)) => Err(format!("set {key} or {file_key}, not both")),
+                (Some(value), None) => Ok(Some(value)),
+                (None, Some(path)) => {
+                    let value = read_file(path.trim())
+                        .map_err(|e| format!("cannot read {file_key} ({path}): {e}"))?;
+                    let value = value.trim_end_matches(['\r', '\n']).to_owned();
+                    Ok(Some(value).filter(|v| !v.is_empty()))
+                }
+                (None, None) => Ok(None),
+            }
+        };
 
         let number = |key: &str, default: usize, range: std::ops::RangeInclusive<usize>| {
             get(key).map_or(Ok(default), |raw| {
@@ -44,12 +71,13 @@ impl Config {
             })
         };
 
-        let auth = match (get("MEDIA_AUTH_USER"), get("MEDIA_AUTH_PASSWORD")) {
+        let auth = match (secret("MEDIA_AUTH_USER")?, secret("MEDIA_AUTH_PASSWORD")?) {
             (Some(user), Some(password)) => Some(Credentials::new(user, password)?),
             (None, None) => None,
             _ => {
                 return Err(
-                    "set both MEDIA_AUTH_USER and MEDIA_AUTH_PASSWORD, or neither".to_owned(),
+                    "set both MEDIA_AUTH_USER and MEDIA_AUTH_PASSWORD (or their _FILE forms), or neither"
+                        .to_owned(),
                 );
             }
         };
@@ -101,7 +129,35 @@ mod tests {
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect();
-        Config::from_lookup(|key| map.get(key).cloned())
+        Config::from_lookup(
+            |key| map.get(key).cloned(),
+            |path| match path {
+                "/run/secrets/pw" => Ok("s3cret\n".to_owned()),
+                _ => Err("no such file".to_owned()),
+            },
+        )
+    }
+
+    #[test]
+    fn reads_secrets_from_files() {
+        let c = config(&[
+            ("MEDIA_AUTH_USER", "me"),
+            ("MEDIA_AUTH_PASSWORD_FILE", "/run/secrets/pw"),
+        ])
+        .unwrap();
+        let creds = c.auth.unwrap();
+        // "me:s3cret"
+        assert!(creds.verify(Some("Basic bWU6czNjcmV0")));
+        assert!(config(&[
+            ("MEDIA_AUTH_PASSWORD", "x"),
+            ("MEDIA_AUTH_PASSWORD_FILE", "/run/secrets/pw")
+        ])
+        .is_err());
+        assert!(config(&[
+            ("MEDIA_AUTH_USER", "me"),
+            ("MEDIA_AUTH_PASSWORD_FILE", "/missing")
+        ])
+        .is_err());
     }
 
     #[test]
