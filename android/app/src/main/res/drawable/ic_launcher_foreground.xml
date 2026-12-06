@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain stack of three cases; no branding. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M36,34h8v40h-8z M48,34h8v40h-8z M60,36l7.7,-2.1l10.4,38.6l-7.7,2.1z" />
+</vector>
