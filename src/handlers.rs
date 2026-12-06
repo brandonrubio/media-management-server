@@ -16,6 +16,19 @@ use crate::views::{self, FormMode, IndexPage, ItemFormPage, ItemPage, Notice};
 
 const STYLESHEET: &str = include_str!("../static/style.css");
 
+/// Debug builds read the stylesheet from disk on every request, so CSS edits
+/// show up on a page reload without rebuilding. Release builds use the
+/// compiled-in copy.
+fn stylesheet() -> Vec<u8> {
+    if cfg!(debug_assertions) {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/static/style.css");
+        if let Ok(css) = std::fs::read(path) {
+            return css;
+        }
+    }
+    STYLESHEET.as_bytes().to_vec()
+}
+
 /// Most photos accepted in one submission.
 const MAX_PHOTOS_PER_UPLOAD: usize = 30;
 
@@ -150,7 +163,7 @@ fn route(app: &mut App, req: &Request) -> Result<Response> {
         [] if get => index(app, req),
         ["static", "style.css"] if get => Ok(Response::new(200)
             .with_header("Content-Type", "text/css; charset=utf-8")
-            .with_body(STYLESHEET.as_bytes().to_vec())),
+            .with_body(stylesheet())),
         ["favicon.ico"] if get => Ok(Response::new(204)),
         ["items", "new"] if get => new_item(app, req),
         ["items"] if post => create_item(app, req),

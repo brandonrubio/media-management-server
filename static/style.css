@@ -61,8 +61,7 @@ nav ul,
 /* Form controls: one per line, at least 16px text (prevents zoom on iOS). */
 input,
 select,
-textarea,
-button {
+textarea {
   font-size: max(1rem, 100%);
   max-width: 100%;
 }
@@ -108,7 +107,6 @@ fieldset {
 }
 
 /* Comfortable touch targets. */
-button,
 select,
 input[type="file"] {
   min-height: 2.75rem;
