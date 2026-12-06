@@ -3,11 +3,8 @@
 
 mod common;
 
-use common::{PNG, TempDir, TestServer, json, text};
-use media_core::model::{Category, CoverStatus};
-use media_core::store::remote::RemoteStore;
-use media_core::store::sqlite::SqliteStore;
-use media_core::store::{NewImage, Scope, Settings, Store};
+use common::{PNG, TestServer, json, text};
+use media_core::store::{Scope, Settings};
 use media_server::api::{ROUTES, route_matches};
 use media_server::http::Method;
 use serde_json::{Value, json};
@@ -396,76 +393,91 @@ fn every_documented_route_is_handled_and_documented() {
     assert_eq!(s.api(Method::Put, "/meta", None, None).status, 405);
 }
 
-#[test]
-fn another_server_is_a_data_source() {
-    // A real server on a socket, used through RemoteStore.
-    let dir = TempDir::new();
-    let config = media_server::Config::local(dir.0.clone());
-    let server = media_server::run(config).unwrap();
-    let mut remote = RemoteStore::connect(&server.url(), None).unwrap();
+/// Needs outbound HTTP, so only with the `net` feature.
+#[cfg(feature = "net")]
+mod remote {
+    use super::*;
+    use common::TempDir;
+    use media_core::model::{Category, CoverStatus};
+    use media_core::store::remote::RemoteStore;
+    use media_core::store::sqlite::SqliteStore;
+    use media_core::store::{NewImage, Store};
 
-    let draft = film_body();
-    let input =
-        media_core::model::validate_work(Category::FilmTv, draft.as_object().unwrap(), "", false)
+    #[test]
+    fn another_server_is_a_data_source() {
+        // A real server on a socket, used through RemoteStore.
+        let dir = TempDir::new();
+        let config = media_server::Config::local(dir.0.clone());
+        let server = media_server::run(config).unwrap();
+        let mut remote = RemoteStore::connect(&server.url(), None).unwrap();
+
+        let draft = film_body();
+        let input = media_core::model::validate_work(
+            Category::FilmTv,
+            draft.as_object().unwrap(),
+            "",
+            false,
+        )
+        .unwrap();
+        let copy = media_core::model::validate_copy(
+            Category::FilmTv,
+            draft["copies"][0].as_object().unwrap(),
+            "",
+            false,
+        )
+        .unwrap();
+        let work = remote.create_work(&input, &[copy]).unwrap();
+        let photo = remote
+            .add_photo(
+                work.copies[0].id,
+                &NewImage {
+                    alt_text: Some("Box"),
+                    ..NewImage::new(PNG, media_core::photos::ImageKind::Png)
+                },
+            )
             .unwrap();
-    let copy = media_core::model::validate_copy(
-        Category::FilmTv,
-        draft["copies"][0].as_object().unwrap(),
-        "",
-        false,
-    )
-    .unwrap();
-    let work = remote.create_work(&input, &[copy]).unwrap();
-    let photo = remote
-        .add_photo(
-            work.copies[0].id,
-            &NewImage {
-                alt_text: Some("Box"),
-                ..NewImage::new(PNG, media_core::photos::ImageKind::Png)
-            },
-        )
-        .unwrap();
-    assert_eq!(photo.alt_text.as_deref(), Some("Box"));
-    let cover = remote
-        .add_cover(
-            work.id,
-            &NewImage::new(PNG, media_core::photos::ImageKind::Png),
-            &media_core::store::NewCover {
-                source: media_core::model::CoverSource::Upload,
-                source_photo_id: None,
-                generator: None,
-                status: CoverStatus::Pending,
-            },
-        )
-        .unwrap();
-    remote
-        .set_cover_status(cover.id, CoverStatus::Accepted)
-        .unwrap();
+        assert_eq!(photo.alt_text.as_deref(), Some("Box"));
+        let cover = remote
+            .add_cover(
+                work.id,
+                &NewImage::new(PNG, media_core::photos::ImageKind::Png),
+                &media_core::store::NewCover {
+                    source: media_core::model::CoverSource::Upload,
+                    source_photo_id: None,
+                    generator: None,
+                    status: CoverStatus::Pending,
+                },
+            )
+            .unwrap();
+        remote
+            .set_cover_status(cover.id, CoverStatus::Accepted)
+            .unwrap();
 
-    // Stale versions are refused through the API too.
-    let work = remote.get_work(work.id).unwrap().unwrap();
-    let renamed = remote
-        .update_work(work.id, &input, Some(work.version))
-        .unwrap();
-    assert!(matches!(
-        remote.update_work(work.id, &input, Some(work.version)),
-        Err(media_core::store::StoreError::Conflict { current_version }) if current_version == renamed.version
-    ));
+        // Stale versions are refused through the API too.
+        let work = remote.get_work(work.id).unwrap().unwrap();
+        let renamed = remote
+            .update_work(work.id, &input, Some(work.version))
+            .unwrap();
+        assert!(matches!(
+            remote.update_work(work.id, &input, Some(work.version)),
+            Err(media_core::store::StoreError::Conflict { current_version }) if current_version == renamed.version
+        ));
 
-    // Migrate everything from the remote server into a local database.
-    let local_dir = TempDir::new();
-    let mut local = SqliteStore::open(&local_dir.0.join("media.sqlite3")).unwrap();
-    let report = media_core::archive::migrate(&mut remote, &mut local, false).unwrap();
-    assert_eq!(
-        (report.works, report.copies, report.photos, report.covers),
-        (1, 1, 1, 1)
-    );
-    let copied = local.list_works().unwrap();
-    assert_eq!(copied[0].title, "Blade Runner");
-    assert_eq!(
-        copied[0].cover().map(|c| c.status),
-        Some(CoverStatus::Accepted)
-    );
+        // Migrate everything from the remote server into a local database.
+        let local_dir = TempDir::new();
+        let mut local = SqliteStore::open(&local_dir.0.join("media.sqlite3")).unwrap();
+        let report = media_core::archive::migrate(&mut remote, &mut local, false).unwrap();
+        assert_eq!(
+            (report.works, report.copies, report.photos, report.covers),
+            (1, 1, 1, 1)
+        );
+        let copied = local.list_works().unwrap();
+        assert_eq!(copied[0].title, "Blade Runner");
+        assert_eq!(
+            copied[0].cover().map(|c| c.status),
+            Some(CoverStatus::Accepted)
+        );
 
-    server.stop();
+        server.stop();
+    }
 }
