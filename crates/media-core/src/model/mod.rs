@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+mod describe;
+
+pub use describe::categories_json;
 pub use schema::{
     Applies, CONDITIONS, Category, FieldKind, FieldSpec, Format, PLATFORM_GROUPS, normalize_key,
 };

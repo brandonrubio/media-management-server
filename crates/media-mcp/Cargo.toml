@@ -1,0 +1,21 @@
+[package]
+name = "media-mcp"
+description = "Model Context Protocol server for Media Inventory, so AI assistants can use your inventory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "media-mcp"
+path = "src/main.rs"
+
+[dependencies]
+media-cli = { path = "../media-cli" }
+media-core = { workspace = true, features = ["net"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

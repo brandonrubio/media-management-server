@@ -11,8 +11,7 @@ pub use docs::{docs_page, openapi};
 
 use media_core::archive;
 use media_core::model::{
-    Category, CoverSource, CoverStatus, Draft, FieldError, FieldKind, FieldSpec, Work,
-    validate_copy, validate_work,
+    Category, CoverSource, CoverStatus, Draft, FieldError, Work, validate_copy, validate_work,
 };
 use media_core::photos::ImageKind;
 use media_core::query;
@@ -315,7 +314,7 @@ fn dispatch(app: &mut App, req: &Request, segments: &[&str]) -> ApiResult {
     };
     match (m, segments) {
         (Get, ["meta"]) => Ok(meta(app)),
-        (Get, ["categories"]) => Ok(Response::json(200, &categories())),
+        (Get, ["categories"]) => Ok(Response::json(200, &media_core::model::categories_json())),
         (Get, ["openapi.json"]) => Ok(Response::json(200, &openapi())),
         (Get, ["works"]) => list_works(app, req),
         (Post, ["works"]) => create_work(app, req),
@@ -661,85 +660,6 @@ fn meta(app: &App) -> Response {
             },
         }),
     )
-}
-
-fn kind_json(kind: FieldKind, category: Category) -> Value {
-    let options = |list: &[(&str, &str)]| -> Value {
-        list.iter()
-            .map(|(key, label)| json!({ "value": key, "label": label }))
-            .collect()
-    };
-    match kind {
-        FieldKind::Text { max } => json!({ "type": "text", "max_length": max }),
-        FieldKind::LongText { max } => json!({ "type": "long_text", "max_length": max }),
-        FieldKind::Number { min, max } => {
-            json!({ "type": "number", "minimum": min, "maximum": max })
-        }
-        FieldKind::Year => json!({ "type": "year" }),
-        FieldKind::Date => json!({ "type": "date", "format": "YYYY-MM-DD" }),
-        FieldKind::Flag => json!({ "type": "flag" }),
-        FieldKind::Choice(list) => json!({ "type": "choice", "options": options(list) }),
-        FieldKind::Format => {
-            let list: Vec<Value> = category
-                .formats()
-                .iter()
-                .map(|f| json!({ "value": f.key(), "label": f.label(), "digital": f.is_digital() }))
-                .collect();
-            json!({ "type": "choice", "options": list })
-        }
-        FieldKind::Storefront => {
-            json!({ "type": "choice", "options": options(category.storefronts()) })
-        }
-        FieldKind::List => json!({ "type": "list" }),
-    }
-}
-
-fn field_json(spec: &FieldSpec, category: Category) -> Value {
-    let applies = match spec.applies {
-        media_core::model::Applies::Always => json!("always"),
-        media_core::model::Applies::Physical => json!("physical"),
-        media_core::model::Applies::Storefront => json!("storefront"),
-        media_core::model::Applies::Formats(list) => {
-            json!(list.iter().map(|f| f.key()).collect::<Vec<_>>())
-        }
-    };
-    let mut field = json!({
-        "key": spec.key,
-        "label": spec.label,
-        "required": spec.required,
-        "applies_to": applies,
-        "kind": kind_json(spec.kind, category),
-    });
-    if !spec.hint.is_empty() {
-        field["hint"] = json!(spec.hint);
-    }
-    field
-}
-
-/// The schema of every category, so clients can build forms from it.
-pub fn categories() -> Value {
-    let items: Vec<Value> = Category::ALL
-        .iter()
-        .map(|&c| {
-            json!({
-                "key": c.key(),
-                "label": c.label(),
-                "plural": c.plural(),
-                "work_fields": c.work_fields().iter().map(|f| field_json(f, c)).collect::<Vec<_>>(),
-                "copy_fields": c.copy_fields().iter().map(|f| field_json(f, c)).collect::<Vec<_>>(),
-                "genre_suggestions": c.genre_suggestions(),
-            })
-        })
-        .collect();
-    let platforms: Vec<Value> = media_core::model::PLATFORM_GROUPS
-        .iter()
-        .map(|(group, list)| json!({ "group": group, "platforms": list }))
-        .collect();
-    let conditions: Vec<Value> = media_core::model::CONDITIONS
-        .iter()
-        .map(|(k, l)| json!({ "value": k, "label": l }))
-        .collect();
-    json!({ "items": items, "platform_suggestions": platforms, "conditions": conditions })
 }
 
 fn list_works(app: &mut App, req: &Request) -> ApiResult {
