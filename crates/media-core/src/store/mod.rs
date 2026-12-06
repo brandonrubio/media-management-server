@@ -21,7 +21,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::model::{Copy, CopyInput, Cover, CoverSource, CoverStatus, FieldError, Photo, Work, WorkInput};
+use crate::model::{
+    Copy, CopyInput, Cover, CoverSource, CoverStatus, FieldError, Photo, Work, WorkInput,
+};
 use crate::photos::ImageKind;
 
 /// Why a storage operation failed.
@@ -29,7 +31,9 @@ use crate::photos::ImageKind;
 pub enum StoreError {
     NotFound,
     /// The record changed since it was read (`If-Match` / version mismatch).
-    Conflict { current_version: i64 },
+    Conflict {
+        current_version: i64,
+    },
     /// The input was rejected.
     Invalid(Vec<FieldError>),
     /// This backend cannot do that (e.g. API tokens on a remote store).
@@ -262,7 +266,9 @@ impl Location {
         let url = url.trim();
         if let Some(path) = url.strip_prefix("sqlite://") {
             if path.is_empty() {
-                return Err("sqlite:// needs a file path, e.g. sqlite:///data/media.sqlite3".into());
+                return Err(
+                    "sqlite:// needs a file path, e.g. sqlite:///data/media.sqlite3".into(),
+                );
             }
             return Ok(Self::Sqlite(PathBuf::from(path)));
         }
@@ -275,14 +281,27 @@ impl Location {
             return Err("PostgreSQL support is planned but not built in yet; use sqlite:// or a remote server".into());
         }
         if url.contains("://") {
-            return Err(format!("unsupported data source {url:?}; use sqlite://… or https://…"));
+            return Err(format!(
+                "unsupported data source {url:?}; use sqlite://… or https://…"
+            ));
         }
         Ok(Self::Sqlite(PathBuf::from(url)))
     }
 
     /// The directory for photos and covers of a SQLite store.
     pub fn files_dir(db_path: &Path) -> PathBuf {
-        db_path.parent().map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+        db_path
+            .parent()
+            .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+    }
+}
+
+impl fmt::Display for Location {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Sqlite(path) => write!(f, "sqlite://{}", path.display()),
+            Self::Remote(url) => f.write_str(url),
+        }
     }
 }
 

@@ -348,7 +348,10 @@ impl Copy {
     }
 
     pub fn flag(&self, key: &str) -> bool {
-        self.details.get(key).and_then(Value::as_bool).unwrap_or(false)
+        self.details
+            .get(key)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
     }
 }
 
@@ -460,11 +463,7 @@ pub fn display_value(category: Category, spec: &FieldSpec, value: &Value) -> Str
 pub fn plain_text(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
-        Value::Array(items) => items
-            .iter()
-            .map(plain_text)
-            .collect::<Vec<_>>()
-            .join(", "),
+        Value::Array(items) => items.iter().map(plain_text).collect::<Vec<_>>().join(", "),
         Value::Null => String::new(),
         other => other.to_string(),
     }

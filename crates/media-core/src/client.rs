@@ -124,18 +124,7 @@ fn redact(url: &str) -> &str {
     url.split('?').next().unwrap_or(url)
 }
 
-/// Percent-encodes a query-string value.
-pub fn encode(value: &str) -> String {
-    let mut out = String::new();
-    for b in value.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
+pub use crate::encode;
 
 /// A client for another Media Inventory server's `/api/v1`.
 #[derive(Clone)]
@@ -215,7 +204,13 @@ impl ApiClient {
         if_match: Option<i64>,
     ) -> Result<T, StoreError> {
         let bytes = serde_json::to_vec(body)?;
-        let response = self.request(method, path, Some("application/json"), Some(&bytes), if_match)?;
+        let response = self.request(
+            method,
+            path,
+            Some("application/json"),
+            Some(&bytes),
+            if_match,
+        )?;
         response.json().map_err(StoreError::Backend)
     }
 
@@ -231,11 +226,17 @@ fn error_from(response: &HttpResponse) -> StoreError {
         .get("detail")
         .or_else(|| problem.get("title"))
         .and_then(Value::as_str)
-        .map_or_else(|| format!("server answered {}", response.status), str::to_owned);
+        .map_or_else(
+            || format!("server answered {}", response.status),
+            str::to_owned,
+        );
     match response.status {
         404 => StoreError::NotFound,
         409 | 412 => StoreError::Conflict {
-            current_version: problem.get("current_version").and_then(Value::as_i64).unwrap_or(0),
+            current_version: problem
+                .get("current_version")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
         },
         400 | 422 => {
             let errors: Vec<FieldError> = problem
@@ -290,7 +291,10 @@ mod tests {
             error_from(&r(412, r#"{"current_version": 7}"#)),
             StoreError::Conflict { current_version: 7 }
         ));
-        match error_from(&r(422, r#"{"errors":[{"field":"title","message":"Enter a title"}]}"#)) {
+        match error_from(&r(
+            422,
+            r#"{"errors":[{"field":"title","message":"Enter a title"}]}"#,
+        )) {
             StoreError::Invalid(e) => assert_eq!(e[0].field, "title"),
             other => panic!("{other:?}"),
         }

@@ -103,8 +103,12 @@ impl Store for RemoteStore {
     }
 
     fn update_work(&mut self, id: i64, work: &WorkInput, if_version: Option<i64>) -> Result<Work> {
-        self.api
-            .send_json("PUT", &format!("/works/{id}"), &Self::work_body(work, &[]), if_version)
+        self.api.send_json(
+            "PUT",
+            &format!("/works/{id}"),
+            &Self::work_body(work, &[]),
+            if_version,
+        )
     }
 
     fn delete_work(&mut self, id: i64) -> Result<()> {
@@ -116,13 +120,21 @@ impl Store for RemoteStore {
     }
 
     fn add_copy(&mut self, work_id: i64, copy: &CopyInput) -> Result<Copy> {
-        self.api
-            .send_json("POST", &format!("/works/{work_id}/copies"), &copy.to_draft(), None)
+        self.api.send_json(
+            "POST",
+            &format!("/works/{work_id}/copies"),
+            &copy.to_draft(),
+            None,
+        )
     }
 
     fn update_copy(&mut self, id: i64, copy: &CopyInput, if_version: Option<i64>) -> Result<Copy> {
-        self.api
-            .send_json("PUT", &format!("/copies/{id}"), &copy.to_draft(), if_version)
+        self.api.send_json(
+            "PUT",
+            &format!("/copies/{id}"),
+            &copy.to_draft(),
+            if_version,
+        )
     }
 
     fn delete_copy(&mut self, id: i64) -> Result<()> {
@@ -149,7 +161,10 @@ impl Store for RemoteStore {
         let Some(photo) = self.get_photo(id)? else {
             return Ok(None);
         };
-        match self.api.request("GET", &format!("/photos/{id}/data"), None, None, None) {
+        match self
+            .api
+            .request("GET", &format!("/photos/{id}/data"), None, None, None)
+        {
             Ok(r) => Ok(Some((photo, r.body))),
             Err(StoreError::NotFound) => Ok(None),
             Err(e) => Err(e),
@@ -157,8 +172,12 @@ impl Store for RemoteStore {
     }
 
     fn set_photo_alt(&mut self, id: i64, alt_text: Option<&str>) -> Result<Photo> {
-        self.api
-            .send_json("PATCH", &format!("/photos/{id}"), &json!({ "alt_text": alt_text }), None)
+        self.api.send_json(
+            "PATCH",
+            &format!("/photos/{id}"),
+            &json!({ "alt_text": alt_text }),
+            None,
+        )
     }
 
     fn delete_photo(&mut self, id: i64) -> Result<Photo> {
@@ -187,7 +206,10 @@ impl Store for RemoteStore {
         let Some(cover) = self.api.get_opt::<Cover>(&format!("/covers/{id}"))? else {
             return Ok(None);
         };
-        match self.api.request("GET", &format!("/covers/{id}/data"), None, None, None) {
+        match self
+            .api
+            .request("GET", &format!("/covers/{id}/data"), None, None, None)
+        {
             Ok(r) => Ok(Some((cover, r.body))),
             Err(StoreError::NotFound) => Ok(None),
             Err(e) => Err(e),
@@ -195,8 +217,12 @@ impl Store for RemoteStore {
     }
 
     fn set_cover_status(&mut self, id: i64, status: CoverStatus) -> Result<Cover> {
-        self.api
-            .send_json("PATCH", &format!("/covers/{id}"), &json!({ "status": status.key() }), None)
+        self.api.send_json(
+            "PATCH",
+            &format!("/covers/{id}"),
+            &json!({ "status": status.key() }),
+            None,
+        )
     }
 
     fn delete_cover(&mut self, id: i64) -> Result<Cover> {
@@ -217,7 +243,11 @@ impl Store for RemoteStore {
         ))
     }
 
-    fn import_archive(&mut self, archive: &mut dyn std::io::Read, replace: bool) -> Result<ImportReport> {
+    fn import_archive(
+        &mut self,
+        archive: &mut dyn std::io::Read,
+        replace: bool,
+    ) -> Result<ImportReport> {
         let mut bytes = Vec::new();
         archive.read_to_end(&mut bytes)?;
         let mode = if replace { "replace" } else { "merge" };

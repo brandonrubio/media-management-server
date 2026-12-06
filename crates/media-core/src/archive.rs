@@ -107,7 +107,9 @@ pub fn import_into<S: Store + ?Sized>(
             "manifest.json" => {
                 let manifest: Manifest = serde_json::from_slice(&data)?;
                 if manifest.format != FORMAT_NAME {
-                    return Err(StoreError::Backend("this is not a Media Inventory archive".into()));
+                    return Err(StoreError::Backend(
+                        "this is not a Media Inventory archive".into(),
+                    ));
                 }
                 if manifest.version > FORMAT_VERSION {
                     return Err(StoreError::Backend(format!(
@@ -119,13 +121,18 @@ pub fn import_into<S: Store + ?Sized>(
             }
             "works.jsonl" => {
                 if !seen_manifest {
-                    return Err(StoreError::Backend("archive has no manifest.json first".into()));
+                    return Err(StoreError::Backend(
+                        "archive has no manifest.json first".into(),
+                    ));
                 }
                 if replace && !cleared {
                     store.clear()?;
                     cleared = true;
                 }
-                for line in data.split(|b| *b == b'\n').filter(|l| !l.iter().all(u8::is_ascii_whitespace)) {
+                for line in data
+                    .split(|b| *b == b'\n')
+                    .filter(|l| !l.iter().all(u8::is_ascii_whitespace))
+                {
                     let work: Work = serde_json::from_slice(line)?;
                     let restored = store.restore_work(&work)?;
                     report.works += 1;
@@ -151,7 +158,8 @@ pub fn import_into<S: Store + ?Sized>(
                 let Some((dir, file)) = other.split_once('/') else {
                     continue;
                 };
-                let Some(old_id) = file.split('.').next().and_then(|s| s.parse::<i64>().ok()) else {
+                let Some(old_id) = file.split('.').next().and_then(|s| s.parse::<i64>().ok())
+                else {
                     continue;
                 };
                 let Some(kind) = ImageKind::sniff(&data) else {
@@ -168,7 +176,9 @@ pub fn import_into<S: Store + ?Sized>(
                                     kind,
                                     original_name: photo.original_name.as_deref(),
                                     alt_text: photo.alt_text.as_deref(),
-                                    created_at: Some(&photo.created_at).filter(|s| !s.is_empty()).map(String::as_str),
+                                    created_at: Some(&photo.created_at)
+                                        .filter(|s| !s.is_empty())
+                                        .map(String::as_str),
                                 },
                             )?;
                             report.photos += 1;
@@ -183,7 +193,9 @@ pub fn import_into<S: Store + ?Sized>(
                                     kind,
                                     original_name: None,
                                     alt_text: None,
-                                    created_at: Some(&cover.created_at).filter(|s| !s.is_empty()).map(String::as_str),
+                                    created_at: Some(&cover.created_at)
+                                        .filter(|s| !s.is_empty())
+                                        .map(String::as_str),
                                 },
                                 &NewCover {
                                     source: cover.source,
@@ -201,7 +213,9 @@ pub fn import_into<S: Store + ?Sized>(
         }
     }
     if !seen_manifest {
-        return Err(StoreError::Backend("this is not a Media Inventory archive (no manifest.json)".into()));
+        return Err(StoreError::Backend(
+            "this is not a Media Inventory archive (no manifest.json)".into(),
+        ));
     }
     report.missing_files += photos.len() + covers.len();
     Ok(report)
@@ -250,7 +264,9 @@ pub fn export_csv(works: &[Work], category: Category, out: &mut dyn Write) -> io
             row.extend(copy_fields.iter().map(|f| {
                 copy.value(f.key)
                     .map(|v| match f.key {
-                        "condition" => crate::model::condition_label(&crate::model::plain_text(&v)).to_owned(),
+                        "condition" => {
+                            crate::model::condition_label(&crate::model::plain_text(&v)).to_owned()
+                        }
                         _ => display_value(category, f, &v),
                     })
                     .unwrap_or_default()
@@ -266,7 +282,11 @@ fn write_row(out: &mut dyn Write, cells: &[String]) -> io::Result<()> {
         .iter()
         .map(|c| {
             // Neutralise spreadsheet formulas.
-            let c = if c.starts_with(['=', '+', '-', '@']) { format!("'{c}") } else { c.clone() };
+            let c = if c.starts_with(['=', '+', '-', '@']) {
+                format!("'{c}")
+            } else {
+                c.clone()
+            };
             if c.contains([',', '"', '\n', '\r']) {
                 format!("\"{}\"", c.replace('"', "\"\""))
             } else {
@@ -359,7 +379,10 @@ impl<'a> TarReader<'a> {
             let mut name = String::from_utf8_lossy(&header[..name_end]).into_owned();
             if &header[257..262] == b"ustar" && header[345] != 0 {
                 let prefix_end = header[345..500].iter().position(|b| *b == 0).unwrap_or(155);
-                name = format!("{}/{name}", String::from_utf8_lossy(&header[345..345 + prefix_end]));
+                name = format!(
+                    "{}/{name}",
+                    String::from_utf8_lossy(&header[345..345 + prefix_end])
+                );
             }
             let mut data = Vec::with_capacity(size.min(64 * 1024 * 1024) as usize);
             self.input.take(size).read_to_end(&mut data)?;
@@ -405,9 +428,9 @@ fn parse_octal(field: &[u8]) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::CoverSource;
     use crate::model::CoverStatus;
     use crate::model::Format;
-    use crate::model::CoverSource;
     use crate::store::sqlite::SqliteStore;
     use crate::store::sqlite::tests::{TempDir, copy_input, work_input};
 
@@ -417,10 +440,23 @@ mod tests {
         let mut store = SqliteStore::open_in_memory(&dir.0).unwrap();
         let work = store
             .create_work(
-                &work_input(Category::FilmTv, &[("title", "Alien"), ("genres", "Horror, Sci-fi"), ("cast", "Sigourney Weaver")]),
+                &work_input(
+                    Category::FilmTv,
+                    &[
+                        ("title", "Alien"),
+                        ("genres", "Horror, Sci-fi"),
+                        ("cast", "Sigourney Weaver"),
+                    ],
+                ),
                 &[
-                    copy_input(Category::FilmTv, &[("format", "blu_ray"), ("sdh_subtitles", "yes")]),
-                    copy_input(Category::FilmTv, &[("format", "digital_video"), ("storefront", "apple_tv")]),
+                    copy_input(
+                        Category::FilmTv,
+                        &[("format", "blu_ray"), ("sdh_subtitles", "yes")],
+                    ),
+                    copy_input(
+                        Category::FilmTv,
+                        &[("format", "digital_video"), ("storefront", "apple_tv")],
+                    ),
                 ],
             )
             .unwrap();
@@ -440,7 +476,10 @@ mod tests {
             )
             .unwrap();
         store
-            .create_work(&work_input(Category::Book, &[("title", "Dune, \"the\" novel")]), &[])
+            .create_work(
+                &work_input(Category::Book, &[("title", "Dune, \"the\" novel")]),
+                &[],
+            )
             .unwrap();
         store
     }
@@ -451,14 +490,30 @@ mod tests {
         let mut source = seeded(&a);
         let mut bytes = Vec::new();
         let manifest = export(&mut source, &mut bytes).unwrap();
-        assert_eq!((manifest.works, manifest.copies, manifest.photos, manifest.covers), (2, 2, 1, 1));
+        assert_eq!(
+            (
+                manifest.works,
+                manifest.copies,
+                manifest.photos,
+                manifest.covers
+            ),
+            (2, 2, 1, 1)
+        );
 
         let b = TempDir::new();
         let mut target = SqliteStore::open_in_memory(&b.0).unwrap();
-        let report = target.import_archive(&mut io::Cursor::new(&bytes), false).unwrap();
+        let report = target
+            .import_archive(&mut io::Cursor::new(&bytes), false)
+            .unwrap();
         assert_eq!(
             report,
-            ImportReport { works: 2, copies: 2, photos: 1, covers: 1, missing_files: 0 }
+            ImportReport {
+                works: 2,
+                copies: 2,
+                photos: 1,
+                covers: 1,
+                missing_files: 0
+            }
         );
 
         let before = source.list_works().unwrap();
@@ -477,15 +532,25 @@ mod tests {
             }
         }
         let alien = &after[0];
-        assert_eq!(alien.copies[0].photos[0].alt_text.as_deref(), Some("Back of the case"));
+        assert_eq!(
+            alien.copies[0].photos[0].alt_text.as_deref(),
+            Some("Back of the case")
+        );
         assert_eq!(alien.cover().unwrap().generator.as_deref(), Some("test 1"));
-        let cover = target.cover_data(alien.cover().unwrap().id).unwrap().unwrap();
+        let cover = target
+            .cover_data(alien.cover().unwrap().id)
+            .unwrap()
+            .unwrap();
         assert_eq!(cover.1, PNG);
 
         // Importing again with replace keeps the same count; merging doubles it.
-        target.import_archive(&mut io::Cursor::new(&bytes), true).unwrap();
+        target
+            .import_archive(&mut io::Cursor::new(&bytes), true)
+            .unwrap();
         assert_eq!(target.list_works().unwrap().len(), 2);
-        target.import_archive(&mut io::Cursor::new(&bytes), false).unwrap();
+        target
+            .import_archive(&mut io::Cursor::new(&bytes), false)
+            .unwrap();
         assert_eq!(target.list_works().unwrap().len(), 4);
     }
 
@@ -493,12 +558,20 @@ mod tests {
     fn rejects_other_files() {
         let d = TempDir::new();
         let mut store = SqliteStore::open_in_memory(&d.0).unwrap();
-        assert!(store.import_archive(&mut io::Cursor::new(b"hello".to_vec()), false).is_err());
+        assert!(
+            store
+                .import_archive(&mut io::Cursor::new(b"hello".to_vec()), false)
+                .is_err()
+        );
         let mut tar = Vec::new();
         let mut w = TarWriter::new(&mut tar);
         w.add("manifest.json", br#"{"format":"x","version":1,"app_version":"","exported_at":"","works":0,"copies":0,"photos":0,"covers":0}"#).unwrap();
         w.finish().unwrap();
-        assert!(store.import_archive(&mut io::Cursor::new(tar), false).is_err());
+        assert!(
+            store
+                .import_archive(&mut io::Cursor::new(tar), false)
+                .is_err()
+        );
     }
 
     #[test]
@@ -517,7 +590,11 @@ mod tests {
         assert!(lines[2].contains("Apple TV"));
         let mut books = Vec::new();
         export_csv(&works, Category::Book, &mut books).unwrap();
-        assert!(String::from_utf8(books).unwrap().contains("\"Dune, \"\"the\"\" novel\""));
+        assert!(
+            String::from_utf8(books)
+                .unwrap()
+                .contains("\"Dune, \"\"the\"\" novel\"")
+        );
         let _ = Format::Dvd;
     }
 }

@@ -223,9 +223,8 @@ impl SqliteStore {
                 StoreError::Backend(format!("cannot create {}: {e}", dir.display()))
             })?;
         }
-        let mut conn = Connection::open(path).map_err(|e| {
-            StoreError::Backend(format!("cannot open {}: {e}", path.display()))
-        })?;
+        let mut conn = Connection::open(path)
+            .map_err(|e| StoreError::Backend(format!("cannot open {}: {e}", path.display())))?;
         // WAL lets readers proceed while a write is in progress.
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         configure(&conn)?;
@@ -324,7 +323,9 @@ impl SqliteStore {
     fn work_version(&self, id: i64) -> Result<Option<i64>> {
         Ok(self
             .conn
-            .query_row("SELECT version FROM works WHERE id = ?1", [id], |r| r.get(0))
+            .query_row("SELECT version FROM works WHERE id = ?1", [id], |r| {
+                r.get(0)
+            })
             .optional()?)
     }
 
@@ -339,7 +340,9 @@ impl SqliteStore {
     fn work_of_copy(&self, copy_id: i64) -> Result<Option<i64>> {
         Ok(self
             .conn
-            .query_row("SELECT work_id FROM copies WHERE id = ?1", [copy_id], |r| r.get(0))
+            .query_row("SELECT work_id FROM copies WHERE id = ?1", [copy_id], |r| {
+                r.get(0)
+            })
             .optional()?)
     }
 
@@ -370,7 +373,9 @@ impl SqliteStore {
     fn photo_with_file(&self, id: i64) -> Result<Option<(Photo, String)>> {
         Ok(self
             .conn
-            .prepare_cached(&format!("SELECT {PHOTO_COLUMNS} FROM photos p WHERE p.id = ?1"))?
+            .prepare_cached(&format!(
+                "SELECT {PHOTO_COLUMNS} FROM photos p WHERE p.id = ?1"
+            ))?
             .query_row([id], photo_from_row)
             .optional()?)
     }
@@ -438,14 +443,14 @@ fn bad_value(column: usize, what: &str, value: &str) -> rusqlite::Error {
     )
 }
 
-const WORK_COLUMNS: &str =
-    "id, category, title, year, creators, genres, notes, details, external_ids, version, created_at, updated_at";
+const WORK_COLUMNS: &str = "id, category, title, year, creators, genres, notes, details, external_ids, version, created_at, updated_at";
 
 fn work_from_row(row: &Row<'_>) -> rusqlite::Result<Work> {
     let category: String = row.get(1)?;
     Ok(Work {
         id: row.get(0)?,
-        category: Category::from_key(&category).ok_or_else(|| bad_value(1, "category", &category))?,
+        category: Category::from_key(&category)
+            .ok_or_else(|| bad_value(1, "category", &category))?,
         title: row.get(2)?,
         year: row.get(3)?,
         creators: parse_json(&row.get::<_, String>(4)?),
@@ -486,8 +491,7 @@ fn copy_from_row(row: &Row<'_>) -> rusqlite::Result<Copy> {
     })
 }
 
-const PHOTO_COLUMNS: &str =
-    "p.id, p.copy_id, p.content_type, p.original_name, p.alt_text, p.byte_size, p.created_at, p.file_name";
+const PHOTO_COLUMNS: &str = "p.id, p.copy_id, p.content_type, p.original_name, p.alt_text, p.byte_size, p.created_at, p.file_name";
 
 fn photo_from_row(row: &Row<'_>) -> rusqlite::Result<(Photo, String)> {
     Ok((
@@ -516,10 +520,12 @@ fn cover_from_row(row: &Row<'_>) -> rusqlite::Result<(Cover, String)> {
             work_id: row.get(1)?,
             content_type: row.get(2)?,
             byte_size: row.get(3)?,
-            source: CoverSource::from_key(&source).ok_or_else(|| bad_value(4, "cover source", &source))?,
+            source: CoverSource::from_key(&source)
+                .ok_or_else(|| bad_value(4, "cover source", &source))?,
             source_photo_id: row.get(5)?,
             generator: row.get(6)?,
-            status: CoverStatus::from_key(&status).ok_or_else(|| bad_value(7, "cover status", &status))?,
+            status: CoverStatus::from_key(&status)
+                .ok_or_else(|| bad_value(7, "cover status", &status))?,
             created_at: row.get(8)?,
         },
         row.get(9)?,
@@ -699,7 +705,8 @@ impl Store for SqliteStore {
     fn delete_copy(&mut self, id: i64) -> Result<()> {
         let work_id = self.work_of_copy(id)?.ok_or(StoreError::NotFound)?;
         let photos = self.file_names("SELECT file_name FROM photos WHERE copy_id = ?1", id)?;
-        self.conn.execute("DELETE FROM copies WHERE id = ?1", [id])?;
+        self.conn
+            .execute("DELETE FROM copies WHERE id = ?1", [id])?;
         self.touch_work(work_id)?;
         Self::remove_files(&self.photos_dir, &photos);
         Ok(())
@@ -729,10 +736,10 @@ impl Store for SqliteStore {
 
     fn set_photo_alt(&mut self, id: i64, alt_text: Option<&str>) -> Result<Photo> {
         let alt = alt_text.map(str::trim).filter(|a| !a.is_empty());
-        if self
-            .conn
-            .execute("UPDATE photos SET alt_text = ?2 WHERE id = ?1", params![id, alt])?
-            == 0
+        if self.conn.execute(
+            "UPDATE photos SET alt_text = ?2 WHERE id = ?1",
+            params![id, alt],
+        )? == 0
         {
             return Err(StoreError::NotFound);
         }
@@ -741,7 +748,8 @@ impl Store for SqliteStore {
 
     fn delete_photo(&mut self, id: i64) -> Result<Photo> {
         let (photo, file) = self.photo_with_file(id)?.ok_or(StoreError::NotFound)?;
-        self.conn.execute("DELETE FROM photos WHERE id = ?1", [id])?;
+        self.conn
+            .execute("DELETE FROM photos WHERE id = ?1", [id])?;
         if let Some(work_id) = self.work_of_copy(photo.copy_id)? {
             self.touch_work(work_id)?;
         }
@@ -824,7 +832,8 @@ impl Store for SqliteStore {
 
     fn delete_cover(&mut self, id: i64) -> Result<Cover> {
         let (cover, file) = self.get_cover(id)?.ok_or(StoreError::NotFound)?;
-        self.conn.execute("DELETE FROM covers WHERE id = ?1", [id])?;
+        self.conn
+            .execute("DELETE FROM covers WHERE id = ?1", [id])?;
         self.touch_work(cover.work_id)?;
         Self::remove_files(&self.covers_dir, &[file]);
         Ok(cover)
@@ -961,7 +970,11 @@ impl Settings for SqliteStore {
     }
 
     fn revoke_token(&mut self, id: i64) -> Result<()> {
-        if self.conn.execute("DELETE FROM api_tokens WHERE id = ?1", [id])? == 0 {
+        if self
+            .conn
+            .execute("DELETE FROM api_tokens WHERE id = ?1", [id])?
+            == 0
+        {
             return Err(StoreError::NotFound);
         }
         Ok(())
@@ -1008,7 +1021,11 @@ impl Settings for SqliteStore {
     }
 
     fn delete_integration(&mut self, id: i64) -> Result<()> {
-        if self.conn.execute("DELETE FROM integrations WHERE id = ?1", [id])? == 0 {
+        if self
+            .conn
+            .execute("DELETE FROM integrations WHERE id = ?1", [id])?
+            == 0
+        {
             return Err(StoreError::NotFound);
         }
         Ok(())
@@ -1016,7 +1033,9 @@ impl Settings for SqliteStore {
 
     fn record_sync(&mut self, id: i64, status: &str) -> Result<()> {
         self.conn.execute(
-            &format!("UPDATE integrations SET last_sync_at = {NOW}, last_sync_status = ?2 WHERE id = ?1"),
+            &format!(
+                "UPDATE integrations SET last_sync_at = {NOW}, last_sync_status = ?2 WHERE id = ?1"
+            ),
             params![id, status],
         )?;
         Ok(())
@@ -1074,13 +1093,19 @@ pub(crate) mod tests {
     fn works_copies_photos_and_covers() {
         let dir = TempDir::new();
         let mut store = SqliteStore::open_in_memory(&dir.0).unwrap();
-        let film = work_input(Category::FilmTv, &[("title", "Blade Runner"), ("year", "1982")]);
+        let film = work_input(
+            Category::FilmTv,
+            &[("title", "Blade Runner"), ("year", "1982")],
+        );
         let work = store
             .create_work(
                 &film,
                 &[
                     copy_input(Category::FilmTv, &[("format", "dvd")]),
-                    copy_input(Category::FilmTv, &[("format", "uhd_blu_ray"), ("hdr", "on")]),
+                    copy_input(
+                        Category::FilmTv,
+                        &[("format", "uhd_blu_ray"), ("hdr", "on")],
+                    ),
                 ],
             )
             .unwrap();
@@ -1105,7 +1130,9 @@ pub(crate) mod tests {
             .add_photo(copy_id, &NewImage::new(JPEG, ImageKind::Jpeg))
             .unwrap();
         assert_eq!(store.photo_data(photo.id).unwrap().unwrap().1, JPEG);
-        store.set_photo_alt(photo.id, Some("Front of the DVD case")).unwrap();
+        store
+            .set_photo_alt(photo.id, Some("Front of the DVD case"))
+            .unwrap();
 
         let cover = NewCover {
             source: CoverSource::Upload,
@@ -1121,7 +1148,9 @@ pub(crate) mod tests {
             .unwrap();
         let loaded = store.get_work(work.id).unwrap().unwrap();
         assert_eq!(loaded.cover().unwrap().id, second.id);
-        store.set_cover_status(first.id, CoverStatus::Accepted).unwrap();
+        store
+            .set_cover_status(first.id, CoverStatus::Accepted)
+            .unwrap();
         let loaded = store.get_work(work.id).unwrap().unwrap();
         assert_eq!(loaded.cover().unwrap().id, first.id);
         assert_eq!(loaded.photo_count(), 1);
@@ -1133,7 +1162,10 @@ pub(crate) mod tests {
         assert_eq!(files("photos"), 0);
         assert_eq!(files("covers"), 0);
         assert!(store.get_work(work.id).unwrap().is_none());
-        assert!(matches!(store.delete_work(work.id), Err(StoreError::NotFound)));
+        assert!(matches!(
+            store.delete_work(work.id),
+            Err(StoreError::NotFound)
+        ));
     }
 
     #[test]
@@ -1142,7 +1174,10 @@ pub(crate) mod tests {
         let mut store = SqliteStore::open_in_memory(&dir.0).unwrap();
         let book = work_input(Category::Book, &[("title", "Watchmen")]);
         let work = store
-            .create_work(&book, &[copy_input(Category::Book, &[("format", "hardcover")])])
+            .create_work(
+                &book,
+                &[copy_input(Category::Book, &[("format", "hardcover")])],
+            )
             .unwrap();
         let as_gn = WorkInput {
             category: Category::GraphicNovel,

@@ -24,6 +24,10 @@ pub enum Method {
     Get,
     Head,
     Post,
+    Put,
+    Patch,
+    Delete,
+    Options,
     Other(String),
 }
 
@@ -33,6 +37,10 @@ impl Method {
             "GET" => Self::Get,
             "HEAD" => Self::Head,
             "POST" => Self::Post,
+            "PUT" => Self::Put,
+            "PATCH" => Self::Patch,
+            "DELETE" => Self::Delete,
+            "OPTIONS" => Self::Options,
             other => Self::Other(other.to_owned()),
         }
     }
@@ -44,6 +52,10 @@ impl fmt::Display for Method {
             Self::Get => "GET",
             Self::Head => "HEAD",
             Self::Post => "POST",
+            Self::Put => "PUT",
+            Self::Patch => "PATCH",
+            Self::Delete => "DELETE",
+            Self::Options => "OPTIONS",
             Self::Other(other) => other,
         })
     }
@@ -62,8 +74,7 @@ pub struct Request {
 }
 
 impl Request {
-    /// Builds a request directly; useful for tests.
-    #[cfg(test)]
+    /// Builds a request directly (tests, and the embedded desktop server).
     pub fn new(method: Method, target: &str, headers: &[(&str, &str)], body: Vec<u8>) -> Self {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         Self {
@@ -92,6 +103,28 @@ impl Request {
             .iter()
             .find(|(n, _)| n == name)
             .map(|(_, v)| v.as_str())
+    }
+
+    /// The value of a cookie sent by the browser.
+    pub fn cookie(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .filter(|(n, _)| n.eq_ignore_ascii_case("cookie"))
+            .flat_map(|(_, v)| v.split(';'))
+            .filter_map(|pair| pair.trim().split_once('='))
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v)
+    }
+
+    /// The media type of the body, lower-cased, without parameters.
+    pub fn content_type(&self) -> String {
+        self.header("content-type")
+            .unwrap_or("")
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase()
     }
 
     /// Parses the body as a URL-encoded or multipart form.
@@ -300,6 +333,31 @@ impl Response {
             .with_body(body.into_bytes())
     }
 
+    /// A JSON response.
+    pub fn json(status: u16, value: &impl serde::Serialize) -> Self {
+        let body = serde_json::to_vec_pretty(value).unwrap_or_else(|_| b"null".to_vec());
+        Self::new(status)
+            .with_header("Content-Type", "application/json")
+            .with_body(body)
+    }
+
+    /// An RFC 9457 problem response.
+    pub fn problem(status: u16, title: &str, detail: &str, extra: serde_json::Value) -> Self {
+        let mut body = serde_json::json!({
+            "type": "about:blank",
+            "status": status,
+            "title": title,
+            "detail": detail,
+        });
+        if let (Some(map), serde_json::Value::Object(extra)) = (body.as_object_mut(), extra) {
+            map.extend(extra);
+        }
+        let bytes = serde_json::to_vec_pretty(&body).unwrap_or_default();
+        Self::new(status)
+            .with_header("Content-Type", "application/problem+json")
+            .with_body(bytes)
+    }
+
     pub fn text(status: u16, body: &str) -> Self {
         Self::new(status)
             .with_header("Content-Type", "text/plain; charset=utf-8")
@@ -330,7 +388,6 @@ impl Response {
             .map(|(_, v)| v.as_str())
     }
 
-    #[cfg(test)]
     pub fn body(&self) -> &[u8] {
         &self.body
     }
@@ -373,16 +430,23 @@ impl Response {
 fn reason_phrase(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        201 => "Created",
         204 => "No Content",
+        301 => "Moved Permanently",
         303 => "See Other",
+        304 => "Not Modified",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
+        412 => "Precondition Failed",
         413 => "Content Too Large",
         415 => "Unsupported Media Type",
         422 => "Unprocessable Content",
+        428 => "Precondition Required",
+        502 => "Bad Gateway",
         431 => "Request Header Fields Too Large",
         500 => "Internal Server Error",
         501 => "Not Implemented",

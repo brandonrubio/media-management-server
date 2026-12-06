@@ -139,9 +139,9 @@ impl WorkQuery {
                     .storefront
                     .as_ref()
                     .is_none_or(|s| copy.storefront.as_deref() == Some(s.as_str()))
-                && self.ownership.is_none_or(|o| {
-                    (o == Ownership::Digital) == copy.format.is_digital()
-                })
+                && self
+                    .ownership
+                    .is_none_or(|o| (o == Ownership::Digital) == copy.format.is_digital())
                 && (!self.captions || copy.flag("sdh_subtitles"))
                 && (!self.audio_description || copy.flag("audio_description"))
         })
@@ -178,7 +178,11 @@ fn sort_works(works: &mut [Work], sort: Sort) {
         Sort::Relevance | Sort::Title => works.sort_by_cached_key(|w| (title_key(&w.title), w.id)),
         Sort::Newest => works.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(b.id.cmp(&a.id))),
         Sort::Year => works.sort_by_cached_key(|w| {
-            (w.year.is_none(), std::cmp::Reverse(w.year), title_key(&w.title))
+            (
+                w.year.is_none(),
+                std::cmp::Reverse(w.year),
+                title_key(&w.title),
+            )
         }),
     }
 }
@@ -249,24 +253,33 @@ pub fn facets(works: &[Work], category: Option<Category>) -> Facets {
             });
         }
     }
-    let add = |list: &mut Vec<Count<String>>, value: &str, label: &str| {
-        match list.iter_mut().find(|c| c.value.eq_ignore_ascii_case(value)) {
-            Some(existing) => existing.count += 1,
-            None => list.push(Count {
-                value: value.to_owned(),
-                label: label.to_owned(),
-                count: 1,
-            }),
-        }
+    let add = |list: &mut Vec<Count<String>>, value: &str, label: &str| match list
+        .iter_mut()
+        .find(|c| c.value.eq_ignore_ascii_case(value))
+    {
+        Some(existing) => existing.count += 1,
+        None => list.push(Count {
+            value: value.to_owned(),
+            label: label.to_owned(),
+            count: 1,
+        }),
     };
     for work in &scoped {
-        let mut platforms: Vec<&str> = work.copies.iter().filter_map(|c| c.platform.as_deref()).collect();
+        let mut platforms: Vec<&str> = work
+            .copies
+            .iter()
+            .filter_map(|c| c.platform.as_deref())
+            .collect();
         platforms.sort_unstable_by_key(|p| p.to_lowercase());
         platforms.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
         for p in platforms {
             add(&mut f.platforms, p, p);
         }
-        let mut stores: Vec<&str> = work.copies.iter().filter_map(|c| c.storefront.as_deref()).collect();
+        let mut stores: Vec<&str> = work
+            .copies
+            .iter()
+            .filter_map(|c| c.storefront.as_deref())
+            .collect();
         stores.sort_unstable();
         stores.dedup();
         for s in stores {
@@ -288,7 +301,12 @@ mod tests {
     use crate::model::Copy;
     use serde_json::Map;
 
-    pub(crate) fn work(id: i64, category: Category, title: &str, copies: &[(Format, Option<&str>)]) -> Work {
+    pub(crate) fn work(
+        id: i64,
+        category: Category,
+        title: &str,
+        copies: &[(Format, Option<&str>)],
+    ) -> Work {
         Work {
             id,
             category,
@@ -330,9 +348,22 @@ mod tests {
 
     fn sample() -> Vec<Work> {
         vec![
-            work(1, Category::FilmTv, "The Matrix", &[(Format::Dvd, None), (Format::UhdBluRay, None)]),
+            work(
+                1,
+                Category::FilmTv,
+                "The Matrix",
+                &[(Format::Dvd, None), (Format::UhdBluRay, None)],
+            ),
             work(2, Category::FilmTv, "Alien", &[(Format::BluRay, None)]),
-            work(3, Category::VideoGame, "Hades", &[(Format::Cartridge, Some("Nintendo Switch")), (Format::DigitalGame, Some("PC (Windows)"))]),
+            work(
+                3,
+                Category::VideoGame,
+                "Hades",
+                &[
+                    (Format::Cartridge, Some("Nintendo Switch")),
+                    (Format::DigitalGame, Some("PC (Windows)")),
+                ],
+            ),
             work(4, Category::Book, "Dune", &[(Format::Paperback, None)]),
         ]
     }

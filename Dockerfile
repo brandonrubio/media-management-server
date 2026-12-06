@@ -2,15 +2,9 @@
 FROM rust:1-bookworm AS build
 WORKDIR /src
 
-# Build dependencies first so they are cached between code changes.
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir src && echo 'fn main() {}' > src/main.rs \
-    && cargo build --release --locked \
-    && rm -rf src
-
-COPY src src
-COPY static static
-RUN touch src/main.rs && cargo build --release --locked
+COPY crates crates
+RUN cargo build --release --locked -p media-server
 
 FROM debian:bookworm-slim
 RUN useradd --system --uid 10001 --no-create-home media \

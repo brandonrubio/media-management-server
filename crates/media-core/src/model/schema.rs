@@ -536,15 +536,20 @@ const fn creators(label: &'static str, hint: &'static str) -> FieldSpec {
     FieldSpec::new("creators", label, FieldKind::List).hint(hint)
 }
 
-const YEAR: FieldSpec = FieldSpec::new("year", "Year", FieldKind::Year).hint("4 digits, e.g. 2017.");
+const YEAR: FieldSpec =
+    FieldSpec::new("year", "Year", FieldKind::Year).hint("4 digits, e.g. 2017.");
 const GENRES: FieldSpec = FieldSpec::new("genres", "Genres", FieldKind::List)
     .hint("Separate several with commas. Pick a suggestion or type your own.");
 
 const FILM_TV_WORK: &[FieldSpec] = &[
     title("For TV, the show's name. Put the season number below."),
     FieldSpec::new("kind", "Kind", FieldKind::Choice(FILM_KINDS)),
-    FieldSpec::new("season", "Season number", FieldKind::Number { min: 0, max: 1000 })
-        .hint("For a TV season."),
+    FieldSpec::new(
+        "season",
+        "Season number",
+        FieldKind::Number { min: 0, max: 1000 },
+    )
+    .hint("For a TV season."),
     YEAR,
     creators("Directors", "Separate several with commas."),
     FieldSpec::new("cast", "Cast", FieldKind::List).hint("Main actors, separated by commas."),
@@ -553,7 +558,10 @@ const FILM_TV_WORK: &[FieldSpec] = &[
     FieldSpec::new(
         "runtime_minutes",
         "Running time (minutes)",
-        FieldKind::Number { min: 1, max: 100_000 },
+        FieldKind::Number {
+            min: 1,
+            max: 100_000,
+        },
     ),
     FieldSpec::new("content_rating", "Age rating", SHORT).hint("e.g. PG-13, 15, TV-MA."),
     NOTES,
@@ -568,7 +576,14 @@ const BOOK_WORK: &[FieldSpec] = &[
     YEAR.hint("Year first published, e.g. 1954."),
     FieldSpec::new("publisher", "Publisher", TEXT),
     FieldSpec::new("language", "Language", SHORT),
-    FieldSpec::new("pages", "Pages", FieldKind::Number { min: 1, max: 100_000 }),
+    FieldSpec::new(
+        "pages",
+        "Pages",
+        FieldKind::Number {
+            min: 1,
+            max: 100_000,
+        },
+    ),
     NOTES,
 ];
 
@@ -616,8 +631,13 @@ const LOCATION: FieldSpec = FieldSpec::new("location", "Location", TEXT)
     .hint("Where it is kept, e.g. “Living room shelf 2”, or which account it is on.");
 const ACQUIRED: FieldSpec = FieldSpec::new("acquired_on", "Date acquired", FieldKind::Date)
     .hint("Year, month and day, e.g. 2024-03-17.");
-const BARCODE: FieldSpec = FieldSpec::new("identifier", "Barcode (UPC or EAN)", FieldKind::Text { max: 100 });
-const SIGNED: FieldSpec = FieldSpec::new("signed", "Signed copy", FieldKind::Flag).only(Applies::Physical);
+const BARCODE: FieldSpec = FieldSpec::new(
+    "identifier",
+    "Barcode (UPC or EAN)",
+    FieldKind::Text { max: 100 },
+);
+const SIGNED: FieldSpec =
+    FieldSpec::new("signed", "Signed copy", FieldKind::Flag).only(Applies::Physical);
 
 const FILM_TV_COPY: &[FieldSpec] = &[
     FORMAT,
@@ -626,14 +646,22 @@ const FILM_TV_COPY: &[FieldSpec] = &[
     FieldSpec::new("region", "Region code", SHORT)
         .hint("e.g. A, B, 1, 2 or region-free.")
         .only(Applies::Physical),
-    FieldSpec::new("discs", "Number of discs", FieldKind::Number { min: 1, max: 500 })
-        .only(Applies::Physical),
+    FieldSpec::new(
+        "discs",
+        "Number of discs",
+        FieldKind::Number { min: 1, max: 500 },
+    )
+    .only(Applies::Physical),
     FieldSpec::new(
         "sdh_subtitles",
         "Has subtitles for the deaf and hard of hearing (SDH) or closed captions",
         FieldKind::Flag,
     ),
-    FieldSpec::new("audio_description", "Has audio description", FieldKind::Flag),
+    FieldSpec::new(
+        "audio_description",
+        "Has audio description",
+        FieldKind::Flag,
+    ),
     FieldSpec::new("audio_languages", "Audio languages", FieldKind::List)
         .hint("Separate several with commas."),
     FieldSpec::new("subtitle_languages", "Subtitle languages", FieldKind::List)
@@ -665,7 +693,11 @@ const BOOK_COPY: &[FieldSpec] = &[
 const GRAPHIC_NOVEL_COPY: &[FieldSpec] = &[
     FORMAT,
     STOREFRONT,
-    FieldSpec::new("identifier", "ISBN or barcode", FieldKind::Text { max: 100 }),
+    FieldSpec::new(
+        "identifier",
+        "ISBN or barcode",
+        FieldKind::Text { max: 100 },
+    ),
     EDITION,
     SIGNED,
     CONDITION,
@@ -676,12 +708,17 @@ const GRAPHIC_NOVEL_COPY: &[FieldSpec] = &[
 
 const VIDEO_GAME_COPY: &[FieldSpec] = &[
     FORMAT,
-    FieldSpec::new("platform", "Platform", FieldKind::Text { max: 100 })
-        .hint("e.g. Nintendo Switch, PlayStation 5 or PC (Windows). Pick a suggestion or type your own."),
+    FieldSpec::new("platform", "Platform", FieldKind::Text { max: 100 }).hint(
+        "e.g. Nintendo Switch, PlayStation 5 or PC (Windows). Pick a suggestion or type your own.",
+    ),
     STOREFRONT,
     EDITION,
-    FieldSpec::new("complete_in_box", "Complete in box (case, manual, inserts)", FieldKind::Flag)
-        .only(Applies::Physical),
+    FieldSpec::new(
+        "complete_in_box",
+        "Complete in box (case, manual, inserts)",
+        FieldKind::Flag,
+    )
+    .only(Applies::Physical),
     FieldSpec::new("region", "Region", SHORT)
         .hint("e.g. NTSC-U, PAL, NTSC-J.")
         .only(Applies::Physical),
@@ -693,13 +730,7 @@ const VIDEO_GAME_COPY: &[FieldSpec] = &[
 ];
 
 const OTHER_COPY: &[FieldSpec] = &[
-    FORMAT,
-    EDITION,
-    BARCODE,
-    CONDITION,
-    LOCATION,
-    ACQUIRED,
-    NOTES,
+    FORMAT, EDITION, BARCODE, CONDITION, LOCATION, ACQUIRED, NOTES,
 ];
 
 /// Lower-cases and turns `-` and spaces into `_`.

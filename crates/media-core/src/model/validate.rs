@@ -108,7 +108,11 @@ pub fn validate_copy(
             None
         }
     };
-    let others: Vec<FieldSpec> = fields.iter().copied().filter(|f| f.key != "format").collect();
+    let others: Vec<FieldSpec> = fields
+        .iter()
+        .copied()
+        .filter(|f| f.key != "format")
+        .collect();
     let mut clean = clean_fields(category, &others, format, draft, prefix, &mut errors);
     if strict {
         unknown_keys(fields, draft, &[], prefix, &mut errors);
@@ -184,7 +188,11 @@ fn unknown_keys(
 }
 
 /// Turns one raw value into its stored form. `Ok(None)` means empty.
-fn coerce(category: Category, spec: &FieldSpec, raw: Option<&Value>) -> Result<Option<Value>, String> {
+fn coerce(
+    category: Category,
+    spec: &FieldSpec,
+    raw: Option<&Value>,
+) -> Result<Option<Value>, String> {
     let label = spec.label;
     let Some(raw) = raw.filter(|v| !is_blank(v)) else {
         return Ok(None);
@@ -210,9 +218,8 @@ fn coerce(category: Category, spec: &FieldSpec, raw: Option<&Value>) -> Result<O
         }
         FieldKind::Number { min, max } => {
             let n = as_integer(raw).filter(|n| (min..=max).contains(n));
-            n.map(|n| Some(Value::from(n))).ok_or_else(|| {
-                format!("{label} must be a whole number from {min} to {max}")
-            })
+            n.map(|n| Some(Value::from(n)))
+                .ok_or_else(|| format!("{label} must be a whole number from {min} to {max}"))
         }
         FieldKind::Year => as_integer(raw)
             .filter(|y| (1000..=9999).contains(y))
@@ -254,7 +261,9 @@ fn coerce(category: Category, spec: &FieldSpec, raw: Option<&Value>) -> Result<O
             let formats = category.formats();
             formats
                 .iter()
-                .find(|f| f.key() == normalize_key(&value) || f.label().eq_ignore_ascii_case(&value))
+                .find(|f| {
+                    f.key() == normalize_key(&value) || f.label().eq_ignore_ascii_case(&value)
+                })
                 .map(|f| Some(Value::String(f.key().to_owned())))
                 .ok_or_else(|| {
                     let names: Vec<&str> = formats.iter().map(|f| f.label()).collect();
@@ -313,7 +322,10 @@ fn as_integer(raw: &Value) -> Option<i64> {
 }
 
 /// Matches an option by key (any case, `-` or `_`) or by label.
-fn find_option(options: &'static [(&'static str, &'static str)], value: &str) -> Option<&'static str> {
+fn find_option(
+    options: &'static [(&'static str, &'static str)],
+    value: &str,
+) -> Option<&'static str> {
     let key = normalize_key(value);
     options
         .iter()

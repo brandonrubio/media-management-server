@@ -50,7 +50,8 @@ main:focus {
 }
 
 nav ul,
-.inline-actions {
+.inline-actions,
+.inline-list {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
@@ -106,10 +107,65 @@ fieldset {
   margin: 1rem 0;
 }
 
-/* Comfortable touch targets. */
+/* Touch targets of at least 44 by 44 CSS pixels (WCAG 2.5.5). */
 select,
-input[type="file"] {
+button,
+input[type="file"],
+input[type="submit"],
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="date"],
+input:not([type]) {
   min-height: 2.75rem;
+}
+
+button {
+  min-width: 2.75rem;
+  font-size: max(1rem, 100%);
+}
+
+nav a,
+.inline-list a,
+.tabs a {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+}
+
+/* Checkboxes and radio buttons sit beside their label, with a large hit area. */
+.choice,
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.choice,
+.checkbox {
+  flex-wrap: wrap;
+}
+
+/* A checkbox's hint and error go on their own lines under it. */
+.choice .hint,
+.choice .error {
+  flex-basis: 100%;
+  padding-left: 2rem;
+}
+
+.choice label,
+.checkbox label {
+  display: inline;
+  padding: 0.5rem 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  flex: none;
 }
 
 /* Wide tables scroll inside their region instead of the whole page. */
@@ -163,6 +219,93 @@ img {
   display: block;
   max-width: 100%;
   height: auto;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 2rem;
+}
+
+.site-name {
+  margin: 0;
+  font-weight: bold;
+}
+
+footer {
+  margin-top: 3rem;
+  border-top: 1px solid;
+}
+
+/* The current category tab is marked by more than colour. */
+.tabs {
+  border-bottom: 1px solid;
+}
+
+.tabs [aria-current] {
+  font-weight: bold;
+  text-decoration-thickness: 3px;
+}
+
+/* Status messages and error summaries: outlined, in the text colour. */
+.notice,
+.error-summary {
+  margin: 1rem 0;
+  padding: 0 1rem;
+  border: 3px solid;
+}
+
+.error-summary h2 {
+  margin-top: 0.75rem;
+}
+
+.lede {
+  font-size: 1.125rem;
+}
+
+.copy {
+  margin-top: 2rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid;
+}
+
+.cover img {
+  max-height: 24rem;
+  width: auto;
+}
+
+/* A photo and the cover made from it, side by side when there is room. */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.5rem;
+}
+
+.integrations {
+  padding-left: 1.25rem;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid;
+  white-space: pre;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Windows high contrast and other forced colour modes. */
+@media (forced-colors: active) {
+  .tabs [aria-current] {
+    border-bottom: 3px solid CanvasText;
+  }
 }
 
 @media (max-width: 30rem) {

@@ -71,11 +71,17 @@ impl Form {
             .map_or("", |(_, v)| v.as_str())
     }
 
+    /// True if a field with this name was submitted (e.g. a ticked checkbox).
+    pub fn has(&self, name: &str) -> bool {
+        self.fields.iter().any(|(n, _)| n == name)
+    }
+
     /// Non-empty files submitted under any of the given field names.
-    pub fn files<'a>(&'a self, fields: &'a [&str]) -> impl Iterator<Item = &'a UploadedFile> {
+    pub fn files(&self, fields: &[&str]) -> Vec<&UploadedFile> {
         self.files
             .iter()
-            .filter(move |f| fields.contains(&f.field.as_str()) && !f.data.is_empty())
+            .filter(|f| fields.contains(&f.field.as_str()) && !f.data.is_empty())
+            .collect()
     }
 }
 

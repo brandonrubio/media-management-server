@@ -3,6 +3,7 @@
 use std::io::{self, BufReader, Read};
 use std::net::{TcpListener, TcpStream};
 use std::panic::{self, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,12 +14,18 @@ use super::{Method, ReadError, Request, Response};
 /// on slow connections upload multi-megabyte photos.
 const SOCKET_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Accepts connections forever, handing each to one of the workers.
+/// Accepts connections until `stop` is set, handing each to one of the
+/// workers. Whoever sets `stop` must then connect once to wake the loop.
 ///
 /// Every worker owns one `state` value (e.g. a database connection), so the
 /// number of states is the number of concurrent requests served.
-pub fn serve<S, H>(listener: TcpListener, states: Vec<S>, max_body: usize, handler: H)
-where
+pub fn serve<S, H>(
+    listener: TcpListener,
+    states: Vec<S>,
+    max_body: usize,
+    handler: H,
+    stop: &AtomicBool,
+) where
     S: Send + 'static,
     H: Fn(&mut S, &Request) -> Response + Send + Sync + 'static,
 {
@@ -47,6 +54,9 @@ where
     }
 
     for stream in listener.incoming() {
+        if stop.load(Ordering::Acquire) {
+            return;
+        }
         match stream {
             Ok(stream) => {
                 if sender.send(stream).is_err() {
