@@ -397,7 +397,7 @@ screen magnifiers, voice control, switch devices or only a keyboard, and people 
 <li>All your data is also available as a spreadsheet (CSV), through a documented <a href=\"/api\">API</a>, from a command line tool with plain text output, and through an MCP server for AI assistants.</li>\n\
 </ul>\n\
 <h2>How we test</h2>\n\
-<p>Automated checks with axe-core run on every page with JavaScript turned off, and we test by hand with NVDA, JAWS, VoiceOver, TalkBack, \
+<p>Automated tests go through the app with JavaScript turned off and check every page with axe-core, and we test by hand with NVDA, JAWS, VoiceOver, TalkBack, \
 Windows high contrast mode, and 200% and 400% zoom.</p>\n\
 <h2>Known problems</h2>\n\
 <ul>\n<li>Photos in HEIC format (from some iPhones) are shown only in Safari. Their descriptions are available everywhere.</li>\n</ul>\n\
