@@ -1,14 +1,11 @@
-//! Photo files on disk.
+//! Image files on disk (photos of copies and cover images).
 //!
 //! Uploaded images are identified by their content (magic bytes), never by
 //! the file name or the browser's claimed type, and stored under random names.
 
 use std::fs::{self, File};
-use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Image formats accepted for upload.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +55,7 @@ impl ImageKind {
         }
     }
 
-    const fn extension(self) -> &'static str {
+    pub const fn extension(self) -> &'static str {
         match self {
             Self::Jpeg => "jpg",
             Self::Png => "png",
@@ -117,16 +114,9 @@ fn checked_name(name: &str) -> io::Result<&str> {
     }
 }
 
-/// 128 unpredictable bits as hex, from std's randomly keyed SipHash.
+/// 128 random bits as hex.
 fn random_stem() -> String {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let count = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let a = RandomState::new().hash_one((nanos, count, 1_u8));
-    let b = RandomState::new().hash_one((nanos, count, 2_u8));
-    format!("{a:016x}{b:016x}")
+    crate::token::random_hex(16)
 }
 
 #[cfg(test)]
