@@ -1,6 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# The desktop app needs the system web view's development files (on Linux,
+# libwebkit2gtk-4.1-dev), so plain `cargo build` and `cargo test` leave it
+# out. Build it with `cargo build -p media-desktop`.
+default-members = ["crates/media-core", "crates/media-server", "crates/media-cli", "crates/media-mcp"]
 
 [workspace.package]
 version = "0.2.0"
