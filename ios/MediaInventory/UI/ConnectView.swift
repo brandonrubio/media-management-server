@@ -21,6 +21,8 @@ struct ConnectView: View {
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .accessibilityLabel("Server address")
+                    .accessibilityIdentifier("server")
             } header: {
                 SectionLabel("Server address")
             } footer: {
@@ -30,6 +32,8 @@ struct ConnectView: View {
                 SecureField("API token", text: $token, prompt: Text(""))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .accessibilityLabel("API token")
+                    .accessibilityIdentifier("token")
             } header: {
                 SectionLabel("API token")
             } footer: {

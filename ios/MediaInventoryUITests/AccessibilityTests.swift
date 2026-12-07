@@ -32,9 +32,10 @@ final class AccessibilityTests: XCTestCase {
     @MainActor
     func testConnectScreenPassesAudit() throws {
         let app = launch()
-        let server = app.textFields["Server address"]
+        let server = app.textFields["server"]
         XCTAssertTrue(server.exists)
-        XCTAssertTrue(app.secureTextFields["API token"].exists)
+        XCTAssertEqual(server.label, "Server address", "VoiceOver label")
+        XCTAssertEqual(app.secureTextFields["token"].label, "API token", "VoiceOver label")
         try audit(app, .all, "Connect screen")
 
         // Connecting without an address explains what is missing.
