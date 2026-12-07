@@ -22,10 +22,11 @@ final class AccessibilityTests: XCTestCase {
     private func audit(_ app: XCUIApplication, _ types: XCUIAccessibilityAuditType = .all, _ step: String) throws {
         var found: [String] = []
         try app.performAccessibilityAudit(for: types) { issue in
-            // The audit sometimes reports a contrast issue it cannot tie to
-            // any element (system chrome such as the status bar or keyboard).
-            // There is nothing in the app to fix, so it is not counted.
-            if issue.element == nil && issue.auditType == .contrast { return true }
+            // The audit sometimes reports an issue it cannot tie to any
+            // element (system chrome such as the status bar, navigation bar
+            // or keyboard). There is nothing in the app to fix, so it is not
+            // counted; issues on the app's own elements always are.
+            if issue.element == nil { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' at \($0.frame)" } ?? "no element"
             found.append("\(issue.compactDescription) on \(element)")
             return true

@@ -27,7 +27,6 @@ struct StatusText: View {
             Text(text)
                 .font(.body)
                 .foregroundStyle(isError ? Color.errorText : Color.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .onChange(of: text, initial: true) { _, new in announce(new) }
         }
     }

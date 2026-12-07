@@ -35,7 +35,11 @@ struct ConnectView: View {
             Section {
                 Button("Connect", action: connect)
                     .disabled(busy)
-                StatusText(text: status, isError: isError)
+            }
+            if status != nil {
+                Section {
+                    StatusText(text: status, isError: isError)
+                }
             }
         }
         .navigationTitle("Connect")
