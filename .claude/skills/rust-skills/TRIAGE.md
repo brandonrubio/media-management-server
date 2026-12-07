@@ -1,0 +1,187 @@
+# Triage of upstream rules
+
+Kept rules are in rules/. Everything below was cut (summary shown) because it is covered by rustfmt/clippy or by general Rust knowledge, or is a narrow crate preference.
+
+Kept: 89. Cut: 179.
+
+## Cut
+
+- `anti-empty-catch` - Handle, propagate, or log every error; make an intentional discard explicit and commented
+- `api-builder-must-use` - Mark builder methods with `#[must_use]` to prevent silent drops
+- `api-builder-pattern` - Use Builder pattern for complex construction
+- `api-common-traits` - Implement standard traits (Debug, Clone, PartialEq, etc.) for public types
+- `api-default-impl` - Implement `Default` for types with sensible default values
+- `api-extension-trait` - Use extension traits to add methods to external types
+- `api-from-not-into` - Implement `From<T>`, not `Into<U>` - From gives you Into for free
+- `api-impl-asref` - Use `AsRef<T>` when you only need to borrow the inner data
+- `api-impl-fromiterator` - Implement `FromIterator` and `Extend` for collection types, and `IntoIterator` for all three reference forms
+- `api-impl-into` - Accept `impl Into<T>` for flexible APIs, implement `From<T>` for conversions
+- `api-impl-rangebounds` - Accept `impl RangeBounds<T>` for range parameters instead of separate bounds or a concrete `Range`
+- `api-operator-overload` - Overload operators only when the semantics are natural and unsurprising
+- `async-broadcast-pubsub` - Use `broadcast` channel for pub/sub where all subscribers receive all messages
+- `async-join-parallel` - Use `join!` or `try_join!` for concurrent independent futures
+- `async-mpsc-queue` - Use `mpsc` channels for async message queues between tasks
+- `async-oneshot-response` - Use `oneshot` channel for request-response patterns
+- `async-select-racing` - Use `select!` to race futures and handle the first to complete
+- `async-tokio-fs` - Use `tokio::fs` instead of `std::fs` in async code
+- `async-tokio-runtime` - Configure Tokio runtime appropriately for your workload
+- `async-try-join` - Use `try_join!` for concurrent fallible operations with early return on error
+- `async-watch-latest` - Use `watch` channel for sharing the latest value with multiple observers
+- `closure-fn-trait-bounds` - Require the least restrictive `Fn` trait a callback needs (`FnOnce` ⊇ `FnMut` ⊇ `Fn`)
+- `closure-impl-fn-return` - Return closures as `impl Fn`/`FnMut`/`FnOnce`, not `Box<dyn Fn>`
+- `closure-move-capture` - Use `move` for closures that outlive the current scope; clone before `move` to keep the original
+- `closure-static-vs-dyn` - Accept `impl Fn` (generic) for hot callbacks; use `&dyn Fn`/`Box<dyn Fn>` to cut code size or to store them
+- `coll-binaryheap` - Use `BinaryHeap` for a priority queue or repeated max-extraction
+- `coll-map-choice` - Pick the map by access pattern: `HashMap` (fast, unordered), `BTreeMap` (sorted / range queries), `IndexMap` (insertion order)
+- `coll-seq-choice` - Default to `Vec`; use `VecDeque` for queue/deque behaviour; avoid `LinkedList`
+- `coll-set-membership` - Use `HashSet`/`BTreeSet` for membership tests and dedup, not linear `Vec::contains`
+- `conc-rayon-par-iter` - Use rayon's `par_iter()` for CPU-bound data parallelism
+- `conc-thread-local` - Prefer `thread_local!` with `Cell`/`RefCell` over `static mut`
+- `const-block` - Use inline `const { }` blocks for compile-time evaluation and assertions
+- `const-fn` - Make functions `const fn` when they can run at compile time
+- `const-generics` - Parameterize over values with const generics `<const N: usize>`
+- `const-vs-static` - Use `const` for an inlined value and `static` for a single addressed instance
+- `conv-asmut-mutable` - Accept `impl AsMut<T>` for flexible mutable borrowed inputs instead of concrete mutable references
+- `conv-fromstr-parsing` - Implement `FromStr` to enable `str::parse` for string-to-type conversions
+- `conv-tryfrom-fallible` - Implement `TryFrom` for fallible conversions instead of ad-hoc conversion functions
+- `doc-alias-suggestions` - Add `#[doc(alias = "...")]` so users and rustc find an item under the name they expect
+- `doc-all-public` - Document all public items with `///` doc comments
+- `doc-cargo-metadata` - Fill `Cargo.toml` metadata for published crates
+- `doc-crate-readme` - Unify the README and crate root docs with `#![doc = include_str!("../README.md")]`
+- `doc-errors-section` - Give every fallible public function an `# Errors` section that lists each failure condition and links the error variants
+- `doc-examples-section` - Include `# Examples` with runnable code
+- `doc-first-sentence` - Make the first sentence of a doc comment a short, one-line summary of about 15 words or fewer
+- `doc-hidden-setup` - Use `# ` prefix to hide example setup code
+- `doc-intra-links` - Link types, methods, and modules in doc comments with intra-doc links such as [`Type`] and [`Self::method`]
+- `doc-module-inner` - Use `//!` for module-level documentation
+- `doc-panics-section` - Include `# Panics` section for functions that can panic
+- `doc-question-mark` - Use `?` in examples, not `.unwrap()`
+- `doc-safety-section` - Include `# Safety` section for unsafe functions
+- `err-context-chain` - Add context with `.context()` or `.with_context()`
+- `err-custom-type` - Define custom error types for domain-specific failures
+- `err-from-impl` - Implement `From<E>` for error conversions to enable `?` operator
+- `err-lowercase-msg` - Start error messages lowercase, no trailing punctuation
+- `err-no-unwrap-prod` - Propagate errors with `?` or `expect` a documented invariant; keep `unwrap()` out of production paths
+- `err-question-mark` - Use `?` operator for clean propagation
+- `err-result-over-panic` - Return `Result<T, E>` for recoverable errors; panic only for bugs and unrecoverable state
+- `lint-cargo-metadata` - Enable clippy::cargo for published crates
+- `lint-clippy-nursery-selected` - Enable high-value `clippy::nursery` lints selectively, not the whole group
+- `lint-missing-docs` - Warn on missing documentation for public items
+- `lint-pedantic-selective` - Enable clippy::pedantic selectively
+- `lint-rustfmt-check` - Run cargo fmt --check in CI
+- `lint-unsafe-doc` - Require documentation for unsafe blocks
+- `macro-export-crate-path` - Export declarative macros with `#[macro_export]` and a clean import path
+- `macro-fragment-specifiers` - Capture with precise fragment specifiers, not raw `:tt`, where you can
+- `macro-proc-syn-quote` - Build procedural macros with `syn`, `quote`, and `proc-macro2`
+- `mem-allocator-api` - Use the stable `Allocator` trait with `Vec::new_in` and `Box::new_in` to control where a collection allocates
+- `mem-arena-allocator` - Use arena allocators for batch allocations
+- `mem-arrayvec` - Use `ArrayVec<T, N>` for fixed-capacity collections that never heap-allocate
+- `mem-avoid-format` - Use string literals or `&'static str` where the text is fixed; reserve `format!()` for text that varies
+- `mem-boxed-slice` - Use `Box<[T]>` instead of `Vec<T>` for fixed-size heap data
+- `mem-clone-from` - Use `clone_from()` to reuse allocations when repeatedly cloning
+- `mem-compact-string` - Use compact string types for memory-constrained string storage
+- `mem-reuse-collections` - Clear and reuse collections instead of creating new ones in loops
+- `mem-shrink-to-fit` - Call `shrink_to_fit()` on large, long-lived collections that were built by pushing
+- `mem-smaller-integers` - Use appropriately-sized integers to reduce memory footprint
+- `mem-smallvec` - Use `SmallVec` for usually-small collections
+- `mem-thinvec` - Use `ThinVec<T>` for nullable collections with minimal overhead
+- `mem-with-capacity` - Use `with_capacity()` when size is known
+- `mem-write-over-format` - Write into a reused buffer with `write!()` instead of calling `format!()` in loops and hot paths
+- `mem-zero-copy` - Use zero-copy patterns with slices and `Bytes`
+- `name-acronym-word` - Treat acronyms as words in identifiers: `HttpServer`, not `HTTPServer`
+- `name-as-free` - Use the `as_` prefix for free, borrowed-to-borrowed conversions
+- `name-consts-screaming` - Use `SCREAMING_SNAKE_CASE` for constants and statics
+- `name-crate-no-rs` - Name crates for what they do, without a `-rs` or `-rust` suffix
+- `name-funcs-snake` - Use `snake_case` for functions, methods, variables, and modules
+- `name-into-ownership` - Use `into_` prefix for ownership-consuming conversions
+- `name-is-has-bool` - Use `is_`, `has_`, `can_`, `should_` prefixes for boolean-returning methods
+- `name-iter-method` - Name iterator methods `iter()`, `iter_mut()`, and `into_iter()`, and implement `IntoIterator` for owned, `&`, and `&mut`
+- `name-iter-type-match` - Name iterator types after their source method
+- `name-lifetime-short` - Use short, conventional lifetime names: `'a`, `'b`, `'de`, `'src`
+- `name-no-get-prefix` - Omit get_ prefix for simple getters
+- `name-to-expensive` - Use `to_` prefix for expensive conversions that allocate or compute
+- `name-type-param-single` - Use single uppercase letters for type parameters: `T`, `E`, `K`, `V`
+- `name-types-camel` - Use `UpperCamelCase` for types, traits, and enum names
+- `name-variants-camel` - Use `UpperCamelCase` for enum variants
+- `num-nonzero` - Use `NonZero*` types to forbid zero and unlock the niche optimization
+- `num-saturating-clamp` - Bound values with `clamp` and saturating arithmetic
+- `obs-instrument-spans` - Use `#[tracing::instrument]` and spans to attach context to async tasks and requests
+- `obs-levels-filter` - Use log levels meaningfully and filter with `EnvFilter` / `RUST_LOG`
+- `obs-log-overhead` - Keep telemetry on hot paths cheap: no allocation per event and no per-item events in inner loops
+- `obs-structured-fields` - Record structured key-value fields, not values interpolated into the message string
+- `obs-tracing-over-log` - Use `tracing` for structured, span-aware diagnostics instead of `println!` or bare `log`
+- `opt-bounds-check` - Use iterators and patterns that eliminate bounds checks in hot paths
+- `opt-cache-friendly` - Organize data for cache-efficient access patterns
+- `opt-codegen-units` - Set `codegen-units = 1` for maximum optimization in release builds
+- `opt-inline-always-rare` - Use `#[inline(always)]` sparingly—only for critical hot paths proven by profiling
+- `opt-inline-never-cold` - Move error, panic, and fallback paths into `#[cold]` `#[inline(never)]` functions so hot code stays small
+- `opt-inline-small` - Use `#[inline]` for small hot functions
+- `opt-likely-hint` - Use code structure to hint at likely branches; use intrinsics on nightly
+- `opt-lto-release` - Enable LTO in release builds
+- `opt-pgo-profile` - Use Profile-Guided Optimization (PGO) for maximum performance
+- `opt-simd-portable` - Use portable SIMD for vectorized operations across architectures
+- `opt-target-cpu` - Use `target-cpu=native` for maximum performance on known deployment targets
+- `own-arc-shared` - Use `Arc<T>` for thread-safe shared ownership
+- `own-clone-explicit` - Use explicit `Clone` for types where copying has meaningful cost
+- `own-copy-small` - Implement `Copy` for small, simple types
+- `own-cow-conditional` - Use `Cow<'a, T>` for conditional ownership
+- `own-lifetime-elision` - Rely on lifetime elision rules; add explicit lifetimes only when required
+- `own-move-large` - Move large types instead of copying; use `Box` if moves are expensive
+- `own-mutex-interior` - Use `Mutex<T>` for interior mutability across threads
+- `own-rc-single-thread` - Use `Rc<T>` for shared ownership in single-threaded contexts
+- `own-refcell-interior` - Use `RefCell<T>` for interior mutability in single-threaded code
+- `own-rwlock-readers` - Use `RwLock<T>` when reads significantly outnumber writes
+- `own-slice-over-vec` - Take `&[T]`, `&str`, and `&Path` in parameters, not `&Vec<T>`, `&String`, or `&PathBuf`
+- `pat-at-bindings` - Use `@` bindings to capture a value while matching it against a pattern
+- `pat-exhaustive-enum` - Match owned enums exhaustively; avoid catch-all `_` that hides new variants
+- `pat-let-else` - Use `let ... else` for early-return pattern extraction
+- `pat-matches-macro` - Use `matches!()` for boolean pattern tests
+- `perf-ahash` - Use a faster hasher (`ahash` / `FxHashMap`) when DoS resistance is not needed
+- `perf-chain-avoid` - Use a single iterator or an explicit loop in hot loops; `chain` adds a branch per item
+- `perf-collect-into` - Use collect_into for reusing containers
+- `perf-collect-once` - Chain iterator adapters and collect once at the end, or not at all
+- `perf-drain-reuse` - Use drain to reuse allocations
+- `perf-entry-api` - Use entry API for map insert-or-update
+- `perf-extend-batch` - Use extend for batch insertions
+- `perf-iter-lazy` - Keep iterators lazy, collect only when needed
+- `perf-iter-over-index` - Iterate with `iter()`, `iter_mut()`, `zip` and adapters instead of indexing in a `0..len` loop
+- `proj-bin-dir` - Put multiple binaries in src/bin/
+- `proj-flat-small` - Keep small projects flat
+- `proj-mod-by-feature` - Organize modules by feature, not type
+- `proj-mod-rs-dir` - Use mod.rs for multi-file modules
+- `proj-prelude-module` - Create prelude module for common imports
+- `proj-pub-crate-internal` - Use pub(crate) for internal APIs
+- `proj-pub-super-parent` - Use pub(super) for parent-only visibility
+- `proj-pub-use-reexport` - Use pub use for clean public API
+- `proj-workspace-large` - Use workspaces for large projects
+- `serde-custom-with` - Customize a field's (de)serialization with `with` / `serialize_with` / `deserialize_with`
+- `serde-flatten` - Inline nested structs or capture extra keys with `#[serde(flatten)]`
+- `serde-rename-all` - Match the external naming convention with `#[serde(rename_all = ...)]`
+- `serde-skip-empty` - Omit empty fields with `skip_serializing_if`
+- `test-arrange-act-assert` - Structure tests with clear Arrange, Act, Assert sections
+- `test-cfg-test-module` - Put unit tests in `#[cfg(test)] mod tests { }` within each module
+- `test-criterion-bench` - Use `criterion` for benchmarking
+- `test-descriptive-names` - Use descriptive test names that explain what is being tested
+- `test-doctest-examples` - Keep documentation examples as executable doctests
+- `test-fixture-raii` - Use RAII pattern (Drop trait) for automatic test cleanup
+- `test-integration-dir` - Put integration tests in the `tests/` directory
+- `test-mock-traits` - Use traits for dependencies to enable mocking in tests
+- `test-mockall-mocking` - Use mockall for trait mocking
+- `test-proptest-properties` - Use proptest for property-based testing
+- `test-should-panic` - Use `#[should_panic]` to test that code panics as expected
+- `test-snapshot-testing` - Use snapshot testing (insta) for complex or serialized output
+- `test-tokio-async` - Use `#[tokio::test]` for async tests
+- `test-use-super` - Use `use super::*;` in test modules to access parent module items
+- `trait-blanket-impl` - Use a blanket impl `impl<T: Bound> Trait for T` to give behaviour to every type that satisfies a bound
+- `trait-coherence-newtype` - Respect the orphan rule; wrap a foreign type in a newtype to implement a foreign trait on it
+- `trait-default-methods` - Define a trait in terms of a few required methods plus defaulted ones built on top of them
+- `type-display-vs-debug` - Use `Display` for user-facing output and `Debug` for diagnostics; never swap them
+- `type-enum-states` - Use enums for mutually exclusive states
+- `type-generic-bounds` - Add trait bounds only where needed, prefer where clauses for readability
+- `type-never-diverge` - Use `!` (never type) for functions that never return
+- `type-newtype-ids` - Wrap IDs in newtypes: `UserId(u64)`
+- `type-newtype-validated` - Use newtypes to enforce validation at construction time
+- `type-numeric-fmt` - Implement `LowerHex`, `UpperHex`, `Octal`, and `Binary` for numeric newtypes
+- `type-option-nullable` - Use `Option<T>` for values that might not exist
+- `type-phantom-marker` - Use `PhantomData` to express type relationships without runtime cost
+- `type-result-fallible` - Use `Result<T, E>` for operations that can fail
