@@ -5,6 +5,7 @@
 //! form submissions. It does not speak TLS; when the server is reachable from
 //! the internet, put a TLS-terminating reverse proxy (e.g. Caddy) in front.
 
+pub mod cache;
 pub mod form;
 pub mod multipart;
 pub mod server;

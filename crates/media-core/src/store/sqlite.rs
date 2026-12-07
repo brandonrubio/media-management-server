@@ -209,6 +209,18 @@ pub struct SqliteStore {
     path: PathBuf,
     photos_dir: PathBuf,
     covers_dir: PathBuf,
+    /// Every page of the web app starts from the full list of works, so the
+    /// last list is kept and reused until the database changes.
+    works_cache: Option<WorksCache>,
+}
+
+/// The works as of one database state. The state is identified by
+/// `PRAGMA data_version`, which changes when another connection (another
+/// worker or process) commits, plus this connection's own change counter.
+struct WorksCache {
+    data_version: i64,
+    own_changes: u64,
+    works: Vec<Work>,
 }
 
 impl SqliteStore {
@@ -234,6 +246,7 @@ impl SqliteStore {
             path: path.to_path_buf(),
             photos_dir,
             covers_dir,
+            works_cache: None,
         })
     }
 
@@ -251,6 +264,7 @@ impl SqliteStore {
             path: PathBuf::from(":memory:"),
             photos_dir,
             covers_dir,
+            works_cache: None,
         })
     }
 
@@ -260,6 +274,26 @@ impl SqliteStore {
 
     pub fn photos_dir(&self) -> &Path {
         &self.photos_dir
+    }
+
+    /// Reads every work with its copies, photos and covers (four queries).
+    fn load_works(&self) -> Result<Vec<Work>> {
+        let mut copies = self.load_copies(None)?;
+        let mut covers = self.load_covers(None)?;
+        let mut stmt = self
+            .conn
+            .prepare_cached(&format!("SELECT {WORK_COLUMNS} FROM works ORDER BY id"))?;
+        let works = stmt
+            .query_map([], work_from_row)?
+            .map(|w| {
+                w.map(|mut w| {
+                    w.copies = copies.remove(&w.id).unwrap_or_default();
+                    w.covers = covers.remove(&w.id).unwrap_or_default();
+                    w
+                })
+            })
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(works)
     }
 
     fn load_copies(&self, work_ids: Option<i64>) -> Result<HashMap<i64, Vec<Copy>>> {
@@ -538,21 +572,22 @@ impl Store for SqliteStore {
     }
 
     fn list_works(&mut self) -> Result<Vec<Work>> {
-        let mut copies = self.load_copies(None)?;
-        let mut covers = self.load_covers(None)?;
-        let mut stmt = self
+        let data_version: i64 = self
             .conn
-            .prepare_cached(&format!("SELECT {WORK_COLUMNS} FROM works ORDER BY id"))?;
-        let works = stmt
-            .query_map([], work_from_row)?
-            .map(|w| {
-                w.map(|mut w| {
-                    w.copies = copies.remove(&w.id).unwrap_or_default();
-                    w.covers = covers.remove(&w.id).unwrap_or_default();
-                    w
-                })
-            })
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+            .pragma_query_value(None, "data_version", |row| row.get(0))?;
+        let own_changes = self.conn.total_changes();
+        if let Some(cache) = &self.works_cache
+            && cache.data_version == data_version
+            && cache.own_changes == own_changes
+        {
+            return Ok(cache.works.clone());
+        }
+        let works = self.load_works()?;
+        self.works_cache = Some(WorksCache {
+            data_version,
+            own_changes,
+            works: works.clone(),
+        });
         Ok(works)
     }
 
@@ -1223,6 +1258,7 @@ pub(crate) mod tests {
             path: ":memory:".into(),
             photos_dir: dir.0.clone(),
             covers_dir: dir.0.clone(),
+            works_cache: None,
         };
         let works = store.list_works().unwrap();
         assert_eq!(works.len(), 4);
@@ -1285,5 +1321,36 @@ pub(crate) mod tests {
         assert_eq!(loaded.last_sync_status.as_deref(), Some("ok"));
         store.delete_integration(config.id).unwrap();
         assert!(store.list_integrations().unwrap().is_empty());
+    }
+
+    #[test]
+    fn works_cache_sees_own_and_other_connections_changes() {
+        let dir = TempDir::new();
+        let path = dir.0.join("media.sqlite3");
+        let mut a = SqliteStore::open(&path).unwrap();
+        let mut b = SqliteStore::open(&path).unwrap();
+        let input = |title: &str| work_input(Category::Book, &[("title", title)]);
+        assert!(a.list_works().unwrap().is_empty());
+
+        // A change through the same connection.
+        let dune = a.create_work(&input("Dune"), &[]).unwrap();
+        assert_eq!(a.list_works().unwrap().len(), 1);
+
+        // A change through another connection (another worker).
+        b.create_work(&input("Emma"), &[]).unwrap();
+        assert_eq!(a.list_works().unwrap().len(), 2);
+
+        // Updates and deletes too.
+        a.list_works().unwrap();
+        b.update_work(dune.id, &input("Dune Messiah"), None)
+            .unwrap();
+        assert!(
+            a.list_works()
+                .unwrap()
+                .iter()
+                .any(|w| w.title == "Dune Messiah")
+        );
+        b.delete_work(dune.id).unwrap();
+        assert_eq!(a.list_works().unwrap().len(), 1);
     }
 }

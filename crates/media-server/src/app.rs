@@ -113,6 +113,10 @@ pub fn is_api(req: &Request) -> bool {
 
 /// Entry point for every request.
 pub fn handle(app: &mut App, req: &Request) -> Response {
+    crate::http::cache::finish(req, respond(app, req))
+}
+
+fn respond(app: &mut App, req: &Request) -> Response {
     if req.path == "/health" {
         return Response::text(200, "ok");
     }

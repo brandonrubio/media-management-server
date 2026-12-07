@@ -34,12 +34,42 @@ impl<'a> Field<'a> {
 struct Term {
     chars: Vec<char>,
     weight: f32,
+    /// Computed once per query instead of once per comparison.
+    trigrams: Vec<[char; 3]>,
+}
+
+/// One word of an item, with its trigrams worked out on first use.
+struct Word {
+    chars: Vec<char>,
+    weight: f32,
+    trigrams: std::cell::OnceCell<Vec<[char; 3]>>,
+}
+
+impl Word {
+    fn new(chars: Vec<char>, weight: f32) -> Self {
+        Self {
+            chars,
+            weight,
+            trigrams: std::cell::OnceCell::new(),
+        }
+    }
+
+    fn trigrams(&self) -> &[[char; 3]] {
+        self.trigrams.get_or_init(|| trigrams(&self.chars))
+    }
+}
+
+/// Reused buffers for edit distances, so scoring does not allocate per word.
+#[derive(Default)]
+struct Scratch {
+    rows: [Vec<usize>; 3],
 }
 
 /// A prepared search query.
 pub struct Query {
     terms: Vec<Term>,
-    /// Normalised query words joined by single spaces.
+    /// Normalised query words joined by single spaces, with a space either
+    /// side, so whole-word phrase matches are a plain substring check.
     phrase: String,
 }
 
@@ -49,18 +79,22 @@ impl Query {
         let all_stop_words = words.iter().all(|w| STOP_WORDS.contains(&w.as_str()));
         let terms = words
             .iter()
-            .map(|w| Term {
-                chars: w.chars().collect(),
-                weight: if !all_stop_words && STOP_WORDS.contains(&w.as_str()) {
-                    0.25
-                } else {
-                    1.0
-                },
+            .map(|w| {
+                let chars: Vec<char> = w.chars().collect();
+                Term {
+                    trigrams: trigrams(&chars),
+                    chars,
+                    weight: if !all_stop_words && STOP_WORDS.contains(&w.as_str()) {
+                        0.25
+                    } else {
+                        1.0
+                    },
+                }
             })
             .collect();
         Self {
             terms,
-            phrase: words.join(" "),
+            phrase: format!(" {} ", words.join(" ")),
         }
     }
 
@@ -73,27 +107,37 @@ impl Query {
         if self.terms.is_empty() {
             return 0.0;
         }
-        let mut words: Vec<(Vec<char>, f32)> = Vec::new();
+        let mut words: Vec<Word> = Vec::new();
         let mut phrase_bonus: f32 = 0.0;
+        let mut padded = String::new();
         for field in fields.iter().filter(|f| !f.text.is_empty()) {
             let tokens = tokenize(field.text);
-            if format!(" {} ", tokens.join(" ")).contains(&format!(" {} ", self.phrase)) {
+            padded.clear();
+            padded.push(' ');
+            for token in &tokens {
+                padded.push_str(token);
+                padded.push(' ');
+            }
+            if padded.contains(&self.phrase) {
                 phrase_bonus = phrase_bonus.max(0.2 * field.weight);
             }
             for pair in tokens.windows(2) {
-                words.push((
-                    format!("{}{}", pair[0], pair[1]).chars().collect(),
-                    field.weight,
-                ));
+                let joined = pair[0].chars().chain(pair[1].chars()).collect();
+                words.push(Word::new(joined, field.weight));
             }
-            words.extend(tokens.iter().map(|t| (t.chars().collect(), field.weight)));
+            words.extend(
+                tokens
+                    .iter()
+                    .map(|t| Word::new(t.chars().collect(), field.weight)),
+            );
         }
 
+        let mut scratch = Scratch::default();
         let (mut total, mut weight_sum) = (0.0, 0.0);
         for term in &self.terms {
             let best = words
                 .iter()
-                .map(|(word, weight)| similarity(&term.chars, word) * weight)
+                .map(|word| similarity(term, word, &mut scratch) * word.weight)
                 .fold(0.0, f32::max);
             total += best * term.weight;
             weight_sum += term.weight;
@@ -139,7 +183,8 @@ fn fold_accent(c: char) -> char {
 }
 
 /// How alike a query word is to an item word, from 0.0 to 1.0.
-fn similarity(query: &[char], word: &[char]) -> f32 {
+fn similarity(term: &Term, item: &Word, scratch: &mut Scratch) -> f32 {
+    let (query, word) = (term.chars.as_slice(), item.chars.as_slice());
     if query == word {
         return 1.0;
     }
@@ -157,14 +202,17 @@ fn similarity(query: &[char], word: &[char]) -> f32 {
         _ => 3,
     };
     if max_edits > 0 {
-        if let Some(d) = bounded_distance(query, word, max_edits) {
+        if let Some(d) = bounded_distance(query, word, max_edits, scratch) {
             best = best.max(0.85 - 0.15 * d as f32);
         }
         // A typo in a word that is still being typed: "zeld" → "zelda" is a
         // prefix, but "zrld" needs the same treatment.
         if query.len() >= 4 && word.len() > query.len() {
             for len in query.len() - 1..=query.len() + 1 {
-                if let Some(d) = word.get(..len).and_then(|p| bounded_distance(query, p, 1)) {
+                if let Some(d) = word
+                    .get(..len)
+                    .and_then(|p| bounded_distance(query, p, 1, scratch))
+                {
                     best = best.max(0.65 - 0.1 * d as f32);
                 }
             }
@@ -172,7 +220,7 @@ fn similarity(query: &[char], word: &[char]) -> f32 {
     }
 
     if query.len() >= 4 && word.len() >= 4 {
-        let overlap = trigram_similarity(query, word);
+        let overlap = trigram_similarity(&term.trigrams, item.trigrams());
         if overlap >= 0.4 {
             best = best.max(0.6 * overlap + 0.1);
         }
@@ -182,14 +230,19 @@ fn similarity(query: &[char], word: &[char]) -> f32 {
 
 /// Optimal-string-alignment distance (Levenshtein plus adjacent
 /// transpositions), or `None` if it exceeds `max`.
-fn bounded_distance(a: &[char], b: &[char], max: usize) -> Option<usize> {
+fn bounded_distance(a: &[char], b: &[char], max: usize, scratch: &mut Scratch) -> Option<usize> {
     if a.len().abs_diff(b.len()) > max {
         return None;
     }
     let n = b.len();
-    let mut before_prev = vec![0; n + 1];
-    let mut prev: Vec<usize> = (0..=n).collect();
-    let mut current = vec![0; n + 1];
+    let [before_prev, prev, current] = &mut scratch.rows;
+    for row in [&mut *before_prev, &mut *prev, &mut *current] {
+        row.clear();
+        row.resize(n + 1, 0);
+    }
+    for (j, cell) in prev.iter_mut().enumerate() {
+        *cell = j;
+    }
     for i in 1..=a.len() {
         current[0] = i;
         let mut row_min = i;
@@ -207,26 +260,27 @@ fn bounded_distance(a: &[char], b: &[char], max: usize) -> Option<usize> {
         if row_min > max {
             return None;
         }
-        std::mem::swap(&mut before_prev, &mut prev);
-        std::mem::swap(&mut prev, &mut current);
+        std::mem::swap(before_prev, prev);
+        std::mem::swap(prev, current);
     }
     Some(prev[n]).filter(|&d| d <= max)
 }
 
-/// Jaccard similarity of the padded character trigrams of two words.
-fn trigram_similarity(a: &[char], b: &[char]) -> f32 {
-    fn trigrams(word: &[char]) -> Vec<[char; 3]> {
-        let padded: Vec<char> = ['^', '^']
-            .into_iter()
-            .chain(word.iter().copied())
-            .chain(['$'])
-            .collect();
-        let mut grams: Vec<[char; 3]> = padded.windows(3).map(|w| [w[0], w[1], w[2]]).collect();
-        grams.sort_unstable();
-        grams.dedup();
-        grams
-    }
-    let (a, b) = (trigrams(a), trigrams(b));
+/// The padded character trigrams of a word, sorted and without duplicates.
+fn trigrams(word: &[char]) -> Vec<[char; 3]> {
+    let padded: Vec<char> = ['^', '^']
+        .into_iter()
+        .chain(word.iter().copied())
+        .chain(['$'])
+        .collect();
+    let mut grams: Vec<[char; 3]> = padded.windows(3).map(|w| [w[0], w[1], w[2]]).collect();
+    grams.sort_unstable();
+    grams.dedup();
+    grams
+}
+
+/// Jaccard similarity of two words' trigram sets (from [`trigrams`]).
+fn trigram_similarity(a: &[[char; 3]], b: &[[char; 3]]) -> f32 {
     let (mut i, mut j, mut shared) = (0, 0, 0);
     while i < a.len() && j < b.len() {
         match a[i].cmp(&b[j]) {
@@ -271,18 +325,31 @@ mod tests {
     #[test]
     fn edit_distance() {
         assert_eq!(
-            bounded_distance(&chars("zelda"), &chars("zelad"), 2),
+            bounded_distance(&chars("zelda"), &chars("zelad"), 2, &mut Scratch::default()),
             Some(1)
         );
         assert_eq!(
-            bounded_distance(&chars("kitten"), &chars("sitting"), 3),
+            bounded_distance(
+                &chars("kitten"),
+                &chars("sitting"),
+                3,
+                &mut Scratch::default()
+            ),
             Some(3)
         );
         assert_eq!(
-            bounded_distance(&chars("kitten"), &chars("sitting"), 2),
+            bounded_distance(
+                &chars("kitten"),
+                &chars("sitting"),
+                2,
+                &mut Scratch::default()
+            ),
             None
         );
-        assert_eq!(bounded_distance(&chars(""), &chars("ab"), 2), Some(2));
+        assert_eq!(
+            bounded_distance(&chars(""), &chars("ab"), 2, &mut Scratch::default()),
+            Some(2)
+        );
     }
 
     #[test]

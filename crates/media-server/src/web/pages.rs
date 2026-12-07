@@ -22,8 +22,58 @@ use super::html::{
 pub struct IndexPage<'a> {
     pub query: &'a WorkQuery,
     pub facets: &'a Facets,
+    /// Every matching work; only the current page is shown.
     pub works: &'a [Work],
+    /// 1-based page number (out-of-range numbers show the last page).
+    pub page: usize,
     pub notice: Option<Notice>,
+}
+
+/// Titles shown per page of results.
+pub const PAGE_SIZE: usize = 50;
+
+/// The query string for `q` on `page`, e.g. `?category=book&q=dune&page=2`.
+pub fn query_string(q: &WorkQuery, page: usize) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let mut add = |name: &str, value: &str| parts.push(format!("{name}={}", url(value)));
+    if let Some(c) = q.category {
+        add("category", c.key());
+    }
+    if !q.text.trim().is_empty() {
+        add("q", q.text.trim());
+    }
+    if let Some(f) = q.format {
+        add("format", f.key());
+    }
+    if let Some(p) = &q.platform {
+        add("platform", p);
+    }
+    if let Some(s) = &q.storefront {
+        add("storefront", s);
+    }
+    if let Some(g) = &q.genre {
+        add("genre", g);
+    }
+    if let Some(o) = q.ownership {
+        add("ownership", o.key());
+    }
+    if q.captions {
+        add("captions", "1");
+    }
+    if q.audio_description {
+        add("audio_description", "1");
+    }
+    if let Some(s) = q.sort {
+        add("sort", s.key());
+    }
+    if page > 1 {
+        add("page", &page.to_string());
+    }
+    if parts.is_empty() {
+        "/".to_owned()
+    } else {
+        format!("/?{}", parts.join("&amp;"))
+    }
 }
 
 pub fn index(page: &IndexPage<'_>) -> String {
@@ -211,6 +261,10 @@ pub fn index(page: &IndexPage<'_>) -> String {
 
     // Results.
     let count = page.works.len();
+    let pages = count.div_ceil(PAGE_SIZE).max(1);
+    let current = page.page.clamp(1, pages);
+    let first = (current - 1) * PAGE_SIZE;
+    let shown = &page.works[first.min(count)..(first + PAGE_SIZE).min(count)];
     out.push_str(
         "<h2 id=\"results-heading\">Results</h2>\n<p id=\"results-summary\" role=\"status\">",
     );
@@ -227,6 +281,14 @@ pub fn index(page: &IndexPage<'_>) -> String {
             plural(count, "title", "titles")
         );
     }
+    if pages > 1 {
+        w!(
+            out,
+            " Showing {}–{}, page {current} of {pages}.",
+            first + 1,
+            first + shown.len()
+        );
+    }
     out.push_str("</p>\n");
 
     if page.works.is_empty() {
@@ -239,10 +301,11 @@ pub fn index(page: &IndexPage<'_>) -> String {
             );
         }
     } else {
-        works_table(&mut out, page.works, q.category.is_none());
+        works_table(&mut out, shown, q.category.is_none());
+        pagination(&mut out, q, current, pages);
     }
 
-    let title = if q.text.trim().is_empty() {
+    let mut title = if q.text.trim().is_empty() {
         format!("{heading} ({})", plural(count, "title", "titles"))
     } else {
         format!(
@@ -251,27 +314,90 @@ pub fn index(page: &IndexPage<'_>) -> String {
             q.text.trim()
         )
     };
+    if pages > 1 {
+        w!(title, ", page {current} of {pages}");
+    }
     layout(&title, Nav::Inventory, page.notice.as_ref(), &out)
 }
 
+/// Previous, next and nearby page links. Plain links, so they work without
+/// JavaScript and can be bookmarked.
+fn pagination(out: &mut String, q: &WorkQuery, current: usize, pages: usize) {
+    if pages <= 1 {
+        return;
+    }
+    out.push_str("<nav class=\"pagination\" aria-label=\"Result pages\">\n<ul>\n");
+    if current > 1 {
+        w!(
+            out,
+            "<li><a href=\"{}\" rel=\"prev\">Previous<span class=\"visually-hidden\"> page</span></a></li>\n",
+            query_string(q, current - 1)
+        );
+    }
+    // First, last, and two either side of the current page.
+    let mut last_shown = 0;
+    for n in 1..=pages {
+        if n != 1 && n != pages && n.abs_diff(current) > 2 {
+            continue;
+        }
+        if n > last_shown + 1 {
+            out.push_str("<li aria-hidden=\"true\">…</li>\n");
+        }
+        last_shown = n;
+        if n == current {
+            w!(
+                out,
+                "<li><a href=\"{}\" aria-current=\"page\"><span class=\"visually-hidden\">Page </span>{n}</a></li>\n",
+                query_string(q, n)
+            );
+        } else {
+            w!(
+                out,
+                "<li><a href=\"{}\"><span class=\"visually-hidden\">Page </span>{n}</a></li>\n",
+                query_string(q, n)
+            );
+        }
+    }
+    if current < pages {
+        w!(
+            out,
+            "<li><a href=\"{}\" rel=\"next\">Next<span class=\"visually-hidden\"> page</span></a></li>\n",
+            query_string(q, current + 1)
+        );
+    }
+    out.push_str("</ul>\n</nav>\n");
+}
+
+/// The results table. On narrow screens CSS shows each row as a stacked
+/// block with its column names; the explicit roles keep it a table for
+/// screen readers, since some browsers drop table semantics when the
+/// display type changes.
 fn works_table(out: &mut String, works: &[Work], show_category: bool) {
     out.push_str(
         "<div class=\"table-scroll\" role=\"region\" aria-labelledby=\"results-heading\" tabindex=\"0\">\n\
-         <table aria-describedby=\"results-summary\">\n<thead>\n<tr><th scope=\"col\">Title</th>",
+         <table class=\"stack\" role=\"table\" aria-describedby=\"results-summary\">\n<thead role=\"rowgroup\">\n\
+         <tr role=\"row\"><th scope=\"col\" role=\"columnheader\">Title</th>",
     );
     if show_category {
-        out.push_str("<th scope=\"col\">Category</th>");
+        out.push_str("<th scope=\"col\" role=\"columnheader\">Category</th>");
     }
-    out.push_str("<th scope=\"col\">Owned as</th><th scope=\"col\">People</th><th scope=\"col\">Year</th></tr>\n</thead>\n<tbody>\n");
+    out.push_str(
+        "<th scope=\"col\" role=\"columnheader\">Owned as</th><th scope=\"col\" role=\"columnheader\">People</th>\
+         <th scope=\"col\" role=\"columnheader\">Year</th></tr>\n</thead>\n<tbody role=\"rowgroup\">\n",
+    );
     for work in works {
         w!(
             out,
-            "<tr>\n<th scope=\"row\"><a href=\"/works/{}\">{}</a></th>\n",
+            "<tr role=\"row\">\n<th scope=\"row\" role=\"rowheader\"><a href=\"/works/{}\">{}</a></th>\n",
             work.id,
             Esc(&work.display_title())
         );
         if show_category {
-            w!(out, "<td>{}</td>\n", work.category.label());
+            w!(
+                out,
+                "<td role=\"cell\" data-label=\"Category\">{}</td>\n",
+                work.category.label()
+            );
         }
         let owned: Vec<String> = work
             .copies
@@ -285,7 +411,9 @@ fn works_table(out: &mut String, works: &[Work], show_category: bool) {
         };
         w!(
             out,
-            "<td>{}</td>\n<td>{}</td>\n<td>{}</td>\n</tr>\n",
+            "<td role=\"cell\" data-label=\"Owned as\">{}</td>\n\
+             <td role=\"cell\" data-label=\"People\">{}</td>\n\
+             <td role=\"cell\" data-label=\"Year\">{}</td>\n</tr>\n",
             Esc(&owned),
             Esc(&work.creators.join(", ")),
             work.year.map(|y| y.to_string()).unwrap_or_default()
@@ -384,7 +512,7 @@ pub fn work_form(page: &WorkFormPage<'_>) -> String {
     let mut out = String::new();
     let (heading, action, submit, cancel) = match page.mode {
         WorkFormMode::New => (
-            format!("Add a {}", c.label().to_lowercase()),
+            format!("Add a {}", c.noun()),
             "/works".to_owned(),
             "Add title",
             "/works/new".to_owned(),
@@ -641,10 +769,13 @@ pub fn work(page: &WorkPage<'_>) -> String {
         work.id,
         Esc(&title)
     );
-    if let Some(cover) = work.cover() {
+    // With a cover, wider screens show it beside the details.
+    let cover = work.cover();
+    if let Some(cover) = cover {
         w!(
             out,
-            "<figure class=\"cover\">\n<img src=\"/covers/{}\" alt=\"Cover of {}\">\n</figure>\n",
+            "<div class=\"work-summary\">\n<figure class=\"cover\">\n\
+             <img src=\"/covers/{}\" alt=\"Cover of {}\" decoding=\"async\">\n</figure>\n<div>\n",
             cover.id,
             Esc(&title)
         );
@@ -673,6 +804,9 @@ pub fn work(page: &WorkPage<'_>) -> String {
             }
         }
         out.push_str("</ul>\n");
+    }
+    if cover.is_some() {
+        out.push_str("</div>\n</div>\n");
     }
 
     // Copies.

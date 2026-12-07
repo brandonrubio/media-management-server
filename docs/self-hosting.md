@@ -126,6 +126,28 @@ silently.
 PostgreSQL is not built in yet; `MEDIA_STORE=postgres://…` gives a clear
 error.
 
+## Performance and caching
+
+The server is built to stay quick on a small machine and a slow phone
+connection, with nothing to configure:
+
+- **Compression.** Pages, JSON and CSS are sent gzipped to clients that accept
+  it (most shrink to about a tenth). A reverse proxy does not need to compress
+  again.
+- **Revalidation.** Every page and API document carries an `ETag`; a browser
+  that already has the current version gets `304 Not Modified` with no body.
+- **Long-lived files.** The stylesheet URL includes a hash of its contents
+  (`/static/style.css?v=…`), so browsers and proxies keep it for a year and
+  still fetch a new one after an upgrade. Photos and covers never change under
+  the same id, so they are cached for a year too.
+- **Paging.** Lists show 50 titles per page.
+- **In-memory list.** Each worker keeps the last list of titles in memory and
+  reloads it only when the database changes (including changes by other
+  workers or processes).
+
+API JSON is `Cache-Control: private, no-store`, so shared caches never keep
+your data; pages are `private, no-cache`.
+
 ## Health check
 
 `media-server healthcheck` exits 0 when the local server answers `/health`.

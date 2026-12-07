@@ -96,25 +96,28 @@ pub fn settings(page: &SettingsPage<'_>) -> String {
     } else {
         out.push_str(
             "<div class=\"table-scroll\" role=\"region\" aria-labelledby=\"tokens-heading\" tabindex=\"0\">\n\
-             <table>\n<thead>\n<tr><th scope=\"col\">Name</th><th scope=\"col\">Access</th>\
-             <th scope=\"col\">Created</th><th scope=\"col\">Last used</th><th scope=\"col\">Action</th></tr>\n</thead>\n<tbody>\n",
+             <table class=\"stack\" role=\"table\">\n<thead role=\"rowgroup\">\n<tr role=\"row\">\
+             <th scope=\"col\" role=\"columnheader\">Name</th><th scope=\"col\" role=\"columnheader\">Access</th>\
+             <th scope=\"col\" role=\"columnheader\">Created</th><th scope=\"col\" role=\"columnheader\">Last used</th>\
+             <th scope=\"col\" role=\"columnheader\">Action</th></tr>\n</thead>\n<tbody role=\"rowgroup\">\n",
         );
         for t in page.tokens {
             w!(
                 out,
-                "<tr>\n<th scope=\"row\">{}</th>\n<td>{}</td>\n<td>",
+                "<tr role=\"row\">\n<th scope=\"row\" role=\"rowheader\">{}</th>\n\
+                 <td role=\"cell\" data-label=\"Access\">{}</td>\n<td role=\"cell\" data-label=\"Created\">",
                 Esc(&t.name),
                 t.scope.label()
             );
             timestamp(&mut out, &t.created_at);
-            out.push_str("</td>\n<td>");
+            out.push_str("</td>\n<td role=\"cell\" data-label=\"Last used\">");
             match &t.last_used_at {
                 Some(at) => timestamp(&mut out, at),
                 None => out.push_str("Never"),
             }
             w!(
                 out,
-                "</td>\n<td><form method=\"post\" action=\"/settings/tokens/{}/revoke\">\
+                "</td>\n<td role=\"cell\"><form method=\"post\" action=\"/settings/tokens/{}/revoke\">\
                  <button type=\"submit\">Revoke<span class=\"visually-hidden\"> {}</span></button></form></td>\n</tr>\n",
                 t.id,
                 Esc(&t.name)
