@@ -15,28 +15,29 @@ struct ConnectView: View {
                 Text("Enter your server's address and an API token. Create a token on the server under Settings, API tokens. Choose Read and write to add titles from this iPhone.")
             }
             Section {
-                TextField("Server address", text: $server)
+                // The section header is the visible label; no grey placeholder.
+                TextField("Server address", text: $server, prompt: Text(""))
                     .keyboardType(.URL)
                     .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             } header: {
-                Text("Server address")
+                SectionLabel("Server address")
             } footer: {
-                Text("For example https://media.example.com")
+                SectionLabel("For example https://media.example.com")
             }
             Section {
-                SecureField("API token", text: $token)
+                SecureField("API token", text: $token, prompt: Text(""))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             } header: {
-                Text("API token")
+                SectionLabel("API token")
             } footer: {
-                Text("Paste it here. It is kept in this iPhone's Keychain.")
+                SectionLabel("Paste it here. It is kept in this iPhone's Keychain.")
             }
             Section {
                 Button("Connect", action: connect)
-                    .disabled(busy || server.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(busy)
                 StatusText(text: status, isError: isError)
             }
         }
@@ -44,6 +45,11 @@ struct ConnectView: View {
     }
 
     private func connect() {
+        guard !server.trimmingCharacters(in: .whitespaces).isEmpty else {
+            isError = true
+            status = "Enter your server's address."
+            return
+        }
         busy = true
         isError = false
         status = "Connecting…"

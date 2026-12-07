@@ -8,30 +8,56 @@ final class AccessibilityTests: XCTestCase {
     }
 
     @MainActor
-    func testConnectScreenPassesAudit() throws {
+    private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing"]
+        app.launchArguments = ["-ui-testing"] + arguments
         app.launch()
+        XCTAssertTrue(app.navigationBars["Connect"].waitForExistence(timeout: 10))
+        return app
+    }
 
+    /// Audits the screen and fails with a description of each issue and the
+    /// element it is on, so a CI log says what to fix.
+    @MainActor
+    private func audit(_ app: XCUIApplication, _ types: XCUIAccessibilityAuditType = .all, _ step: String) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: types) { issue in
+            let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' at \($0.frame)" } ?? "no element"
+            found.append("\(issue.compactDescription) on \(element)")
+            return true
+        }
+        XCTAssertTrue(found.isEmpty, "\(step): \(found.count) accessibility issue(s):\n" + found.joined(separator: "\n"))
+    }
+
+    @MainActor
+    func testConnectScreenPassesAudit() throws {
+        let app = launch()
         let server = app.textFields["Server address"]
-        XCTAssertTrue(server.waitForExistence(timeout: 10))
+        XCTAssertTrue(server.exists)
         XCTAssertTrue(app.secureTextFields["API token"].exists)
-        XCTAssertFalse(app.buttons["Connect"].isEnabled, "Connect needs an address first")
+        try audit(app, .all, "Connect screen")
 
-        try app.performAccessibilityAudit()
+        // Connecting without an address explains what is missing.
+        app.buttons["Connect"].tap()
+        XCTAssertTrue(app.staticTexts["Enter your server's address."].waitForExistence(timeout: 5))
+        try audit(app, .all, "Connect screen with an error")
 
         server.tap()
         server.typeText("media.example")
-        XCTAssertTrue(app.buttons["Connect"].isEnabled)
+        XCTAssertEqual(server.value as? String, "media.example")
     }
 
     @MainActor
     func testConnectScreenWorksAtLargestTextSize() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-ui-testing", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
+        let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        try audit(app, [.dynamicType, .textClipped], "Top of Connect screen")
 
-        XCTAssertTrue(app.textFields["Server address"].waitForExistence(timeout: 10))
-        try app.performAccessibilityAudit(for: [.dynamicType, .textClipped])
+        // At this size the form scrolls; every control must still be reachable.
+        let connect = app.buttons["Connect"]
+        for _ in 0..<6 where !connect.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(connect.isHittable, "Connect button cannot be reached by scrolling")
+        try audit(app, [.dynamicType, .textClipped], "Bottom of Connect screen")
     }
 }

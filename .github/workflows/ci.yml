@@ -170,7 +170,7 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
       - name: Unit and accessibility tests (simulator)
         run: >
-          xcodebuild test -quiet
+          xcodebuild test
           -project MediaInventory.xcodeproj -scheme MediaInventory
           -destination "id=${{ steps.sim.outputs.udid }}"
           -resultBundlePath TestResults.xcresult
