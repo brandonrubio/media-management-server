@@ -15,29 +15,22 @@ struct ConnectView: View {
                 Text("Enter your server's address and an API token. Create a token on the server under Settings, API tokens. Choose Read and write to add titles from this iPhone.")
             }
             Section {
-                // The section header is the visible label; no grey placeholder.
-                TextField("Server address", text: $server, prompt: Text(""))
-                    .keyboardType(.URL)
-                    .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel("Server address")
-                    .accessibilityIdentifier("server")
-            } header: {
-                SectionLabel("Server address")
-            } footer: {
-                SectionLabel("For example https://media.example.com")
+                LabelledInput(label: "Server address", help: "For example https://media.example.com") {
+                    TextField("Server address", text: $server, prompt: Text(""))
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("server")
+                }
             }
             Section {
-                SecureField("API token", text: $token, prompt: Text(""))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel("API token")
-                    .accessibilityIdentifier("token")
-            } header: {
-                SectionLabel("API token")
-            } footer: {
-                SectionLabel("Paste it here. It is kept in this iPhone's Keychain.")
+                LabelledInput(label: "API token", help: "Paste it here. It is kept in this iPhone's Keychain.") {
+                    SecureField("API token", text: $token, prompt: Text(""))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("token")
+                }
             }
             Section {
                 Button("Connect", action: connect)

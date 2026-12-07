@@ -33,15 +33,36 @@ struct StatusText: View {
     }
 }
 
-/// Section header and footer text in the primary colour: the system grey on
-/// grouped backgrounds falls just short of 4.5:1 contrast.
-struct SectionLabel: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
+/// A text input with a visible label above and help below, inside one list
+/// row. Section headers and footers would stop growing with Dynamic Type, so
+/// they are not used for this. VoiceOver reads the label, then the help.
+struct LabelledInput<Field: View>: View {
+    let label: String
+    var help: String?
+    var error: String?
+    @ViewBuilder let field: Field
 
     var body: some View {
-        Text(text).foregroundStyle(Color.primary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .accessibilityHidden(true)
+            field
+                .accessibilityLabel(label)
+                .accessibilityHint([error, help].compactMap { $0 }.joined(separator: ". "))
+            if let help {
+                Text(help)
+                    .font(.footnote)
+                    .accessibilityHidden(true)
+            }
+            if let error {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(Color.errorText)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -63,33 +84,36 @@ struct SchemaField: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            control
-            if let hint {
-                Text(hint)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+        if field.kind.type == "flag" || !field.kind.options.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                choice
+                if let hint {
+                    Text(hint)
+                        .font(.footnote)
+                        .accessibilityHidden(true)
+                }
+                if let error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(Color.errorText)
+                        .accessibilityHidden(true)
+                }
             }
-            if let error {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(Color.errorText)
-                    .accessibilityHidden(true)
-            }
+            .padding(.vertical, 2)
+        } else {
+            LabelledInput(label: label, help: hint, error: error) { textField }
         }
-        .padding(.vertical, 2)
     }
 
     @ViewBuilder
-    private var control: some View {
+    private var choice: some View {
         if field.kind.type == "flag" {
             Toggle(label, isOn: Binding(
                 get: { value == "true" },
                 set: { value = $0 ? "true" : "" }
             ))
             .accessibilityHint(spokenHint)
-        } else if !field.kind.options.isEmpty {
+        } else {
             Picker(label, selection: $value) {
                 Text(field.required ? "Choose one" : "Not specified").tag("")
                 ForEach(field.kind.options, id: \.value) { option in
@@ -97,18 +121,6 @@ struct SchemaField: View {
                 }
             }
             .accessibilityHint(spokenHint)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                // The visible label stays when the field has text; VoiceOver
-                // reads the field's own label instead.
-                Text(label)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                textField
-                    .accessibilityLabel(label)
-                    .accessibilityHint(spokenHint)
-            }
         }
     }
 
