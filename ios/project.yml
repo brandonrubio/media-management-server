@@ -55,12 +55,18 @@ targets:
     sources: [MediaInventoryTests]
     dependencies:
       - target: MediaInventory
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
   MediaInventoryUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [MediaInventoryUITests]
     dependencies:
       - target: MediaInventory
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   MediaInventory:
     build:
