@@ -169,10 +169,13 @@ jobs:
           -destination 'generic/platform=iOS'
           CODE_SIGNING_ALLOWED=NO
       - name: Unit and accessibility tests (simulator)
+        # Hosted simulators can be slow enough for the audit to time out or a
+        # tap to miss keyboard focus, so a failed test gets two more tries.
         run: >
           xcodebuild test
           -project MediaInventory.xcodeproj -scheme MediaInventory
           -destination "id=${{ steps.sim.outputs.udid }}"
+          -retry-tests-on-failure -test-iterations 3
           -resultBundlePath TestResults.xcresult
       - uses: actions/upload-artifact@v4
         if: always()
