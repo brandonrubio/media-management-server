@@ -24,10 +24,14 @@ struct StatusText: View {
 
     var body: some View {
         if let text, !text.isEmpty {
-            Text(text)
-                .font(.body)
-                .foregroundStyle(isError ? Color.errorText : Color.primary)
-                .onChange(of: text, initial: true) { _, new in announce(new) }
+            // In a stack, the text keeps its own height instead of taking the
+            // list row's minimum height, so it visibly grows with Dynamic Type.
+            VStack(alignment: .leading) {
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(isError ? Color.errorText : Color.primary)
+            }
+            .onChange(of: text, initial: true) { _, new in announce(new) }
         }
     }
 }
