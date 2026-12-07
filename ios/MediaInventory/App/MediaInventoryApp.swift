@@ -8,6 +8,7 @@ struct MediaInventoryApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .tint(.accentText)
         }
     }
 }

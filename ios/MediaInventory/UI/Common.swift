@@ -8,6 +8,15 @@ func announce(_ text: String) {
 }
 
 extension Color {
+    /// Buttons and links: the system blue is about 4:1 on white, under the
+    /// 4.5:1 that text needs, so use a deeper blue in light mode (over 6:1)
+    /// and a lighter one on dark backgrounds.
+    static let accentText = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.45, green: 0.68, blue: 1.0, alpha: 1)
+            : UIColor(red: 0.0, green: 0.33, blue: 0.78, alpha: 1)
+    })
+
     /// Error text: the system red is about 3.5:1 on white, so use a darker
     /// red in light mode (over 6:1) and a lighter one in dark mode.
     static let errorText = Color(uiColor: UIColor { traits in
