@@ -29,6 +29,7 @@ in an open format, and usable by everyone.
 | Web app | `media-server`: pages and API in one small Rust binary |
 | [Desktop app](docs/desktop.md) | A native window (Windows, macOS, Linux), no server needed |
 | [Android app](docs/android.md) | Kotlin and Jetpack Compose, connects to your server |
+| [iOS app](docs/ios.md) | Swift and SwiftUI for iPhone and iPad, connects to your server |
 | [CLI](docs/cli.md) | `media`: plain text or `--json`, for people and scripts |
 | [MCP server](docs/mcp.md) | `media-mcp`: lets AI assistants search and edit, read-only if you like |
 | [REST API](docs/api.md) | Documented, OpenAPI 3.1, problem+json errors, tokens |
@@ -72,6 +73,7 @@ crates/
   media-mcp/      the MCP server
   media-desktop/  the desktop app (wry + tao)
 android/          the Android app
+ios/              the iOS app (XcodeGen spec, SwiftUI)
 tests/a11y/       Playwright + axe accessibility tests
 docs/             guides
 ```
@@ -88,6 +90,10 @@ cd tests/a11y && npm ci && npm test
 
 ```bash
 cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+```bash
+cd ios && xcodegen generate && xcodebuild test -scheme MediaInventory -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
 The desktop crate is left out of the default build because Linux needs

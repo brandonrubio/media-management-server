@@ -142,3 +142,41 @@ jobs:
           target: google_apis
           working-directory: android
           script: ./gradlew connectedDebugAndroidTest
+
+  ios:
+    name: iOS app
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: xcodebuild -version
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available --json \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          test -n "$udid" && test "$udid" != null
+          xcrun simctl list devices available | grep "$udid"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Build for devices (unsigned)
+        run: >
+          xcodebuild build -quiet
+          -project MediaInventory.xcodeproj -scheme MediaInventory
+          -destination 'generic/platform=iOS'
+          CODE_SIGNING_ALLOWED=NO
+      - name: Unit and accessibility tests (simulator)
+        run: >
+          xcodebuild test
+          -project MediaInventory.xcodeproj -scheme MediaInventory
+          -destination "id=${{ steps.sim.outputs.udid }}"
+          -resultBundlePath TestResults.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-test-results
+          path: ios/TestResults.xcresult
+          if-no-files-found: ignore
