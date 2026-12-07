@@ -1,0 +1,24 @@
+[package]
+name = "media-core"
+description = "Data model, validation, search and storage for Media Inventory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["net"]
+# Outbound HTTPS: the remote store (another instance as a data source),
+# integrations and HTTP cover generators.
+net = ["dep:ureq"]
+
+[dependencies]
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+getrandom.workspace = true
+ureq = { workspace = true, optional = true }
+
+[lints]
+workspace = true

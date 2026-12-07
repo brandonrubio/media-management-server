@@ -1,0 +1,12 @@
+{
+  "name": "media-inventory-a11y-tests",
+  "private": true,
+  "description": "Accessibility and no-JavaScript tests for the Media Inventory web app (test tooling only; the app ships no JavaScript)",
+  "scripts": {
+    "test": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@playwright/test": "1.63.0"
+  }
+}

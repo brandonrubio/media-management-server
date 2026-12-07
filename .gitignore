@@ -9,3 +9,10 @@
 *~
 .DS_Store
 Thumbs.db
+/secrets
+
+# Accessibility test tooling
+node_modules/
+tests/a11y/test-results/
+tests/a11y/playwright-report/
+tests/a11y/.data/
