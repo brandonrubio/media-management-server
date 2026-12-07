@@ -54,7 +54,11 @@ Browser apps on other origins must be listed in `MEDIA_CORS_ORIGINS`.
 - **Paging.** `GET /works?limit=50` returns `next_cursor`; pass it back as `cursor`.
 - `PUT` replaces all fields, `PATCH` changes only the fields sent. A work's
   category cannot change.
-- Responses are `Cache-Control: private, no-store`.
+- Responses are `Cache-Control: private, no-store`, except images
+  (`/photos/{id}/data`, `/covers/{id}/data`), which never change and are
+  cacheable for a year.
+- Send `Accept-Encoding: gzip` for compressed JSON. Every `GET` has an `ETag`;
+  send it back as `If-None-Match` to get `304 Not Modified` when nothing changed.
 
 ## Endpoints
 

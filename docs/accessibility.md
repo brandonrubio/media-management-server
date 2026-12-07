@@ -35,6 +35,10 @@ Playwright drives the real server in Chromium:
   reference. axe needs to inject a script, so only this check turns JavaScript on.
 - `layout.spec.ts`: 320px reflow without sideways scrolling, the WCAG
   text-spacing override, and a 44px minimum size for every control.
+- `responsive.spec.ts`: no sideways scrolling at phone and tablet widths
+  (360, 390, 768 and 1024px), axe at each width, results shown as stacked
+  rows on phones while screen readers still get a table with headers, and
+  result pages walked by keyboard with JavaScript off.
 
 ```bash
 cd tests/a11y && npm ci && npm test

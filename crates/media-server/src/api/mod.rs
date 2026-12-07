@@ -301,8 +301,13 @@ pub fn route(app: &mut App, req: &Request, access: Access) -> Response {
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
     let result = dispatch(app, req, &segments);
     let response = result.unwrap_or_else(|e| e);
-    // API answers must not be stored by shared caches.
-    response.with_header("Cache-Control", "private, no-store")
+    // API answers must not be stored by shared caches. Images keep their
+    // own, longer lifetime: an image id always refers to the same bytes.
+    if response.header("cache-control").is_some() {
+        response
+    } else {
+        response.with_header("Cache-Control", "private, no-store")
+    }
 }
 
 fn dispatch(app: &mut App, req: &Request, segments: &[&str]) -> ApiResult {
@@ -627,6 +632,7 @@ fn optional_category(req: &Request) -> Result<Option<Category>, Response> {
 fn image(content_type: &str, data: Vec<u8>) -> Response {
     Response::new(200)
         .with_header("Content-Type", content_type.to_owned())
+        .with_header("Cache-Control", "private, max-age=31536000, immutable")
         .with_body(data)
 }
 

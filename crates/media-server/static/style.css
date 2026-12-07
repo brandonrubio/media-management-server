@@ -61,7 +61,8 @@ nav ul,
 .inline-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
+  /* Links are already 44px tall, so wrapped rows need no extra gap. */
+  gap: 0 1.5rem;
   padding: 0;
   list-style: none;
 }
@@ -263,6 +264,25 @@ footer {
   border-top: 1px solid;
 }
 
+/* Result pages: large targets, the current page marked by more than colour. */
+.pagination ul {
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.pagination a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.pagination [aria-current] {
+  font-weight: bold;
+  border: 3px solid;
+}
+
 /* The current category tab is marked by more than colour. */
 .tabs {
   border-bottom: 1px solid;
@@ -333,9 +353,98 @@ pre {
   }
 }
 
+/* Phones: tables become one block per row, each value under its column
+   name. The tables carry explicit ARIA roles, so they stay tables for
+   screen readers. */
+@media (max-width: 40rem) {
+  .stack,
+  .stack tbody,
+  .stack tr,
+  .stack th,
+  .stack td {
+    display: block;
+  }
+
+  .stack {
+    width: 100%;
+  }
+
+  .stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stack tr {
+    padding: 0.75rem 0;
+    border-bottom: 1px solid;
+  }
+
+  .stack th,
+  .stack td {
+    padding: 0.125rem 0;
+  }
+
+  .stack td:empty {
+    display: none;
+  }
+
+  /* The column name is already announced with the cell, so it is hidden
+     from screen readers where the browser supports alternative text. */
+  .stack td[data-label]::before {
+    content: attr(data-label) ": ";
+    content: attr(data-label) ": " / "";
+    font-weight: bold;
+  }
+
+  /* Nothing scrolls sideways any more. */
+  .table-scroll {
+    overflow-x: visible;
+  }
+
+  /* Bordered groups keep their outline but give the fields more room. */
+  fieldset {
+    padding-inline: 0.5rem;
+    margin-inline: 0;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+    line-height: 1.25;
+  }
+}
+
 @media (max-width: 30rem) {
   .details > div {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+
+  header {
+    gap: 0 1.5rem;
+  }
+}
+
+/* Tablets and wider: the title's cover sits beside its details. */
+@media (min-width: 48rem) {
+  .work-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .work-summary > .cover {
+    grid-column: 2;
+    grid-row: 1;
+    margin-top: 1.5rem;
+  }
+
+  .work-summary > div {
+    grid-column: 1;
+    grid-row: 1;
   }
 }

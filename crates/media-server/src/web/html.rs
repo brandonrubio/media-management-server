@@ -96,10 +96,11 @@ pub fn layout(title: &str, nav: Nav, notice: Option<&Notice>, body: &str) -> Str
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
          <meta name=\"color-scheme\" content=\"light dark\">\n\
-         <title>{} – {APP_NAME}</title>\n<link rel=\"stylesheet\" href=\"/static/style.css\">\n\
+         <title>{} – {APP_NAME}</title>\n<link rel=\"stylesheet\" href=\"/static/style.css?v={}\">\n\
          </head>\n<body>\n<a class=\"skip-link\" href=\"#main\">Skip to main content</a>\n\
          <header>\n<p class=\"site-name\"><a href=\"/\">{APP_NAME}</a></p>\n<nav aria-label=\"Main\">\n<ul>\n",
-        Esc(title)
+        Esc(title),
+        super::stylesheet_version()
     );
     for (href, label, entry) in [
         ("/", "Inventory", Nav::Inventory),

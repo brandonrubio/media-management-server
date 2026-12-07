@@ -49,6 +49,18 @@ impl Category {
         }
     }
 
+    /// How to name one item of this category inside a sentence:
+    /// "Add a film or TV title".
+    pub const fn noun(self) -> &'static str {
+        match self {
+            Self::FilmTv => "film or TV title",
+            Self::Book => "book",
+            Self::GraphicNovel => "graphic novel",
+            Self::VideoGame => "video game",
+            Self::Other => "title",
+        }
+    }
+
     pub const fn plural(self) -> &'static str {
         match self {
             Self::FilmTv => "Film & TV",

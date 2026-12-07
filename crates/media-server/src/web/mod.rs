@@ -29,14 +29,39 @@ const MAX_PHOTOS_PER_UPLOAD: usize = 30;
 
 /// Debug builds read the stylesheet from disk on every request, so CSS edits
 /// show up on a page reload without rebuilding.
-fn stylesheet() -> Vec<u8> {
+fn stylesheet() -> std::borrow::Cow<'static, [u8]> {
     if cfg!(debug_assertions) {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/static/style.css");
         if let Ok(css) = std::fs::read(path) {
-            return css;
+            return css.into();
         }
     }
-    STYLESHEET.as_bytes().to_vec()
+    STYLESHEET.as_bytes().into()
+}
+
+/// A short hash of the stylesheet. Pages link to `style.css?v=<hash>`, so
+/// browsers can keep it for a year and still get a new one after an update.
+pub fn stylesheet_version() -> String {
+    static RELEASE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let hash = || format!("{:08x}", crate::http::cache::fnv1a(&stylesheet()) as u32);
+    if cfg!(debug_assertions) {
+        hash()
+    } else {
+        RELEASE.get_or_init(hash).clone()
+    }
+}
+
+fn serve_stylesheet(req: &Request) -> Response {
+    let versioned = req.query_param("v") == Some(stylesheet_version().as_str());
+    let response = Response::new(200)
+        .with_header("Content-Type", "text/css; charset=utf-8")
+        .with_body(stylesheet().into_owned());
+    if versioned {
+        // Shared caches may keep it too: it is the same for everyone.
+        response.with_header("Cache-Control", "public, max-age=31536000, immutable")
+    } else {
+        response
+    }
 }
 
 pub fn route(app: &mut App, req: &Request) -> Response {
@@ -89,9 +114,7 @@ fn dispatch(app: &mut App, req: &Request) -> AppResult<Response> {
     let post = req.method == Method::Post;
     match segments.as_slice() {
         [] if get => index(app, req),
-        ["static", "style.css"] if get => Ok(Response::new(200)
-            .with_header("Content-Type", "text/css; charset=utf-8")
-            .with_body(stylesheet())),
+        ["static", "style.css"] if get => Ok(serve_stylesheet(req)),
         ["favicon.ico"] if get => Ok(Response::new(204)),
         ["accessibility"] if get => Ok(Response::html(200, settings_pages::accessibility())),
         ["api"] if get => Ok(Response::html(200, crate::api::docs_page())),
@@ -185,12 +208,17 @@ fn index(app: &mut App, req: &Request) -> AppResult<Response> {
     let all = app.store.list_works()?;
     let facets = query::facets(&all, q.category);
     let works = query::run(all, &q);
+    let page = req
+        .query_param("page")
+        .and_then(|p| p.trim().parse::<usize>().ok())
+        .unwrap_or(1);
     Ok(Response::html(
         200,
         pages::index(&IndexPage {
             query: &q,
             facets: &facets,
             works: &works,
+            page,
             notice: notice(req),
         }),
     ))
@@ -867,7 +895,7 @@ fn create_token(app: &mut App, req: &Request) -> AppResult<Response> {
     // Never cache a page holding a secret.
     Ok(
         Response::html(200, settings_pages::token_created(&token, &secret))
-            .with_header("Cache-Control", "no-store"),
+            .with_header("Cache-Control", crate::http::cache::SECRET),
     )
 }
 
