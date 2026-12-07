@@ -15,6 +15,10 @@ no time limits, no motion). The running app has a statement at `/accessibility`.
 - **Android:** stock Material 3 with dynamic colour, headings and live regions
   marked in semantics, radio groups and merged rows for TalkBack, 48dp targets,
   and layouts that scroll at 200% font size.
+- **iOS:** stock SwiftUI lists and forms, so VoiceOver, Dynamic Type, Bold
+  Text and Increase Contrast work as in Apple's own apps. Status messages are
+  announced, rows read as one item, field hints and errors are spoken with
+  their field, and deleting asks first.
 - **CLI:** plain aligned text, no colour, spinners or box drawing; `--json` for
   scripts. **MCP:** lets people work with the inventory through an AI assistant
   in plain language.
@@ -49,6 +53,10 @@ On a machine with its own Chromium, set `CHROMIUM_PATH` to use it.
 Android: `AccessibilityTest` runs the Accessibility Test Framework checks
 (touch target size, labels, contrast) on an emulator in CI
 (`./gradlew connectedDebugAndroidTest`).
+
+iOS: `AccessibilityTests` runs Xcode's accessibility audit (labels, contrast,
+hit areas, Dynamic Type, clipped text) on a simulator in CI, including at the
+largest accessibility text size.
 
 ## Manual test script
 
