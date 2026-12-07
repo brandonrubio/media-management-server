@@ -6,6 +6,7 @@ struct ConnectView: View {
     @State private var server = ""
     @State private var token = ""
     @State private var status: String?
+    @State private var serverError: String?
     @State private var isError = false
     @State private var busy = false
 
@@ -15,7 +16,7 @@ struct ConnectView: View {
                 Text("Enter your server's address and an API token. Create a token on the server under Settings, API tokens. Choose Read and write to add titles from this iPhone.")
             }
             Section {
-                LabelledInput(label: "Server address", help: "For example https://media.example.com") {
+                LabelledInput(label: "Server address", help: "For example https://media.example.com", error: serverError) {
                     TextField("Server address", text: $server, prompt: Text(""))
                         .keyboardType(.URL)
                         .textContentType(.URL)
@@ -42,15 +43,21 @@ struct ConnectView: View {
                 }
             }
         }
+        // Rows take their content's height, so a one-line message still grows
+        // with Dynamic Type instead of sitting inside the minimum row height.
+        .environment(\.defaultMinListRowHeight, 0)
         .navigationTitle("Connect")
     }
 
     private func connect() {
         guard !server.trimmingCharacters(in: .whitespaces).isEmpty else {
-            isError = true
-            status = "Enter your server's address."
+            // Shown under the field it is about, and read as part of its hint.
+            status = nil
+            serverError = "Enter your server's address."
+            announce("Enter your server's address.")
             return
         }
+        serverError = nil
         busy = true
         isError = false
         status = "Connecting…"

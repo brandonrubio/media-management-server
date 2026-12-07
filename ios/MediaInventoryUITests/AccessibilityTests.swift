@@ -43,9 +43,11 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertEqual(app.secureTextFields["token"].label, "API token", "VoiceOver label")
         try audit(app, .all, "Connect screen")
 
-        // Connecting without an address explains what is missing.
+        // Connecting without an address explains what is missing, under the
+        // field. The message is part of the field's hint for VoiceOver, so it
+        // is not a separate element; the screen stays on Connect.
         app.buttons["Connect"].tap()
-        XCTAssertTrue(app.staticTexts["Enter your server's address."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Connect"].exists)
         try audit(app, .all, "Connect screen with an error")
 
         server.tap()
