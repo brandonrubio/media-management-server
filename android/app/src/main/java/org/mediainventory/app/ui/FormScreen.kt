@@ -33,6 +33,7 @@ import org.mediainventory.app.data.ApiException
 import org.mediainventory.app.data.CategorySchema
 import org.mediainventory.app.data.FieldError
 import org.mediainventory.app.data.FieldSchema
+import org.mediainventory.app.data.appliesList
 
 /** Turns typed values into the JSON the API expects; blanks are left out. */
 fun fieldsToJson(fields: List<FieldSchema>, values: Map<String, String>): JsonObject {
