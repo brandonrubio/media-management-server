@@ -43,7 +43,7 @@ export MEDIA_AUTH_USER=me
 ```
 
 ```bash
-mkdir -p secrets && openssl rand -base64 32 > secrets/media_auth_password && chmod 600 secrets/media_auth_password
+mkdir -p secrets && chmod 700 secrets && openssl rand -base64 32 > secrets/media_auth_password && chmod 644 secrets/media_auth_password
 ```
 
 ```bash
@@ -51,8 +51,11 @@ docker compose up -d --build
 ```
 
 `compose.yaml` passes `MEDIA_AUTH_USER` through from your shell and mounts the
-password as a Docker secret. The app listens on `127.0.0.1:8080` only. For a
-home network, change the port mapping to `"8080:8080"`.
+password as a Docker secret. The server runs as its own user inside the
+container, so the password file has to be readable by others (`644`); the
+`700` folder is what keeps other users on the host out. The app listens on
+`127.0.0.1:8080` only. For a home network, change the port mapping to
+`"8080:8080"`.
 
 ### On the internet (VPS)
 

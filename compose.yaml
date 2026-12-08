@@ -4,9 +4,13 @@
 # secret files:
 #
 #   export MEDIA_AUTH_USER=me
-#   mkdir -p secrets && openssl rand -base64 32 > secrets/media_auth_password
-#   chmod 600 secrets/media_auth_password
+#   mkdir -p secrets && chmod 700 secrets
+#   openssl rand -base64 32 > secrets/media_auth_password
+#   chmod 644 secrets/media_auth_password
 #   docker compose up -d --build
+#
+# The server runs as its own user in the container, so the password file must
+# be readable by others. The folder's mode keeps other users on the host out.
 #
 # Leave MEDIA_AUTH_USER unset (and drop the secret) only on a network you trust.
 services:
