@@ -538,7 +538,6 @@ pub const COPY_COLUMNS: &[&str] = &[
     "identifier",
     "condition",
     "location",
-    "acquired_on",
     "notes",
 ];
 

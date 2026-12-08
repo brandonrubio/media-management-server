@@ -669,7 +669,6 @@ fn import_copy(config: &IntegrationConfig, title: &ExternalTitle) -> CopyInput {
         identifier: title.provider_ids.get("isbn").cloned(),
         condition: None,
         location: Some(config.name.chars().take(200).collect()),
-        acquired_on: None,
         notes: None,
         details: serde_json::Map::new(),
     }

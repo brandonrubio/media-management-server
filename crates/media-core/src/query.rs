@@ -320,7 +320,6 @@ mod tests {
                     identifier: None,
                     condition: None,
                     location: None,
-                    acquired_on: None,
                     notes: None,
                     details: Map::new(),
                     photos: Vec::new(),

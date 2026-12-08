@@ -68,7 +68,6 @@ fun copyValue(copy: Copy, key: String): JsonElement? = when (key) {
     "identifier" -> copy.identifier?.let(::JsonPrimitive)
     "condition" -> copy.condition?.let(::JsonPrimitive)
     "location" -> copy.location?.let(::JsonPrimitive)
-    "acquired_on" -> copy.acquired_on?.let(::JsonPrimitive)
     "notes" -> copy.notes?.let(::JsonPrimitive)
     else -> copy.details[key]
 }

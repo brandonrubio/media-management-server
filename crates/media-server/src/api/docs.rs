@@ -252,7 +252,6 @@ pub fn openapi() -> Value {
                         "identifier": { "type": ["string", "null"] },
                         "condition": { "type": ["string", "null"] },
                         "location": { "type": ["string", "null"] },
-                        "acquired_on": { "type": ["string", "null"], "format": "date" },
                         "notes": { "type": ["string", "null"] },
                     },
                     "required": ["format"],

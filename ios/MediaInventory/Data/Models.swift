@@ -78,7 +78,6 @@ struct Copy: Decodable, Hashable, Identifiable, Sendable {
     let identifier: String?
     let condition: String?
     let location: String?
-    let acquiredOn: String?
     let notes: String?
     let details: [String: JSONValue]
     let photos: [Photo]
@@ -87,7 +86,6 @@ struct Copy: Decodable, Hashable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, format, platform, storefront, edition, identifier, condition, location, notes, details, photos, version
         case workId = "work_id"
-        case acquiredOn = "acquired_on"
     }
 
     init(from decoder: Decoder) throws {
@@ -101,7 +99,6 @@ struct Copy: Decodable, Hashable, Identifiable, Sendable {
         identifier = try c.decodeIfPresent(String.self, forKey: .identifier)
         condition = try c.decodeIfPresent(String.self, forKey: .condition)
         location = try c.decodeIfPresent(String.self, forKey: .location)
-        acquiredOn = try c.decodeIfPresent(String.self, forKey: .acquiredOn)
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         details = try c.decodeIfPresent([String: JSONValue].self, forKey: .details) ?? [:]
         photos = try c.decodeIfPresent([Photo].self, forKey: .photos) ?? []
