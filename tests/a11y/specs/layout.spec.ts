@@ -37,7 +37,8 @@ test.describe('narrow screens and custom text spacing', () => {
     const small = await page.evaluate(() =>
       [...document.querySelectorAll('button, select, input:not([type=hidden]):not([type=checkbox]):not([type=radio])')]
         .map((el) => ({ name: (el as HTMLElement).id || el.tagName, height: el.getBoundingClientRect().height }))
-        .filter((t) => t.height < 44),
+        // Fields hidden until they apply (e.g. condition for a digital copy) can't be tapped.
+        .filter((t) => t.height > 0 && t.height < 44),
     );
     expect(small).toEqual([]);
   });

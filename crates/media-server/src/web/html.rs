@@ -6,7 +6,9 @@
 
 use std::fmt::{self, Write as _};
 
-use media_core::model::{Applies, Category, FieldError, FieldKind, FieldSpec, PLATFORM_GROUPS, plain_text};
+use media_core::model::{
+    Applies, Category, FieldError, FieldKind, FieldSpec, PLATFORM_GROUPS, plain_text,
+};
 use serde_json::Value;
 
 pub const APP_NAME: &str = "Media Inventory";

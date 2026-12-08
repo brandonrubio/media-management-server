@@ -742,9 +742,7 @@ const VIDEO_GAME_COPY: &[FieldSpec] = &[
     NOTES,
 ];
 
-const OTHER_COPY: &[FieldSpec] = &[
-    FORMAT, EDITION, BARCODE, CONDITION, LOCATION, NOTES,
-];
+const OTHER_COPY: &[FieldSpec] = &[FORMAT, EDITION, BARCODE, CONDITION, LOCATION, NOTES];
 
 /// Lower-cases and turns `-` and spaces into `_`.
 pub fn normalize_key(key: &str) -> String {
