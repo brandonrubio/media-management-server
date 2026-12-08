@@ -27,7 +27,7 @@ fn film_body() -> Value {
         "kind": "film",
         "copies": [
             { "format": "dvd", "condition": "good" },
-            { "format": "uhd_blu_ray", "sdh_subtitles": true, "hdr": true }
+            { "format": "uhd_blu_ray", "discs": 2 }
         ]
     })
 }
@@ -84,7 +84,7 @@ fn works_crud_with_versions() {
         Some(format!("/api/v1/works/{id}").as_str())
     );
     assert_eq!(work["copies"].as_array().unwrap().len(), 2);
-    assert_eq!(work["copies"][1]["details"]["sdh_subtitles"], true);
+    assert_eq!(work["copies"][1]["details"]["discs"], 2);
     let etag = r.header("ETag").unwrap().to_owned();
 
     let r = s.api(Method::Get, &format!("/works/{id}"), None, None);

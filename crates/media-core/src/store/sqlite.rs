@@ -1139,13 +1139,13 @@ pub(crate) mod tests {
                     copy_input(Category::FilmTv, &[("format", "dvd")]),
                     copy_input(
                         Category::FilmTv,
-                        &[("format", "uhd_blu_ray"), ("hdr", "on")],
+                        &[("format", "uhd_blu_ray"), ("discs", "2")],
                     ),
                 ],
             )
             .unwrap();
         assert_eq!(work.formats(), [Format::Dvd, Format::UhdBluRay]);
-        assert!(work.copies[1].flag("hdr"));
+        assert_eq!(work.copies[1].value("discs"), Some(2.into()));
 
         // Optimistic concurrency.
         let v = work.version;

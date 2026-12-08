@@ -66,7 +66,7 @@ Browser apps on other origins must be listed in `MEDIA_CORS_ORIGINS`.
 | --- | --- | --- |
 | GET | `/meta` | Server name, versions, capabilities |
 | GET | `/categories` | Categories, formats, storefronts and field schemas |
-| GET | `/works` | List and search. Query: `q`, `category`, `format`, `platform`, `storefront`, `genre`, `ownership` (`physical`/`digital`), `captions`, `audio_description`, `sort` (`relevance`, `title`, `newest`, `year`), `limit`, `cursor` |
+| GET | `/works` | List and search. Query: `q`, `category`, `format`, `platform`, `storefront`, `genre`, `ownership` (`physical`/`digital`), `sort` (`relevance`, `title`, `newest`, `year`), `limit`, `cursor` |
 | POST | `/works` | Create a work, optionally with `copies: [...]` |
 | GET, PUT, PATCH, DELETE | `/works/{id}` | One work with its copies, photos and covers |
 | POST | `/works/{id}/copies` | Add a copy (another format or edition) |
@@ -95,7 +95,7 @@ curl -H "Authorization: Bearer $TOKEN" "https://media.example.com/api/v1/works?q
 ```bash
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"category":"film_tv","title":"Blade Runner","year":1982,"creators":["Ridley Scott"],
-       "copies":[{"format":"dvd"},{"format":"uhd_blu_ray","sdh_subtitles":true}]}' \
+       "copies":[{"format":"dvd"},{"format":"uhd_blu_ray","discs":2}]}' \
   https://media.example.com/api/v1/works
 ```
 

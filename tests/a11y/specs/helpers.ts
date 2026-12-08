@@ -34,7 +34,7 @@ export async function seedFilm(request: APIRequestContext, title: string) {
       year: 1982,
       creators: ['Ridley Scott'],
       genres: ['Science fiction'],
-      copies: [{ format: 'dvd', condition: 'good' }, { format: 'uhd_blu_ray', sdh_subtitles: true }],
+      copies: [{ format: 'dvd', condition: 'good' }, { format: 'uhd_blu_ray', discs: 2 }],
     },
   });
   expect(response.status()).toBe(201);

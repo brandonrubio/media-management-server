@@ -7,8 +7,8 @@ in an open format, and usable by everyone.
 - **Titles and copies.** *Blade Runner* is one title; your DVD, Blu-ray and
   4K UHD are copies of it. *Hades* is one game; your Switch cartridge and Steam
   copy are copies of it.
-- **Fields that fit each kind of media.** Film & TV: directors, cast, region,
-  HDR, **SDH subtitles and audio description**. Books and graphic novels:
+- **Fields that fit each kind of media.** Film & TV: directors, cast, running
+  time, age rating, number of discs. Books and graphic novels:
   authors, genres, series, ISBN. Games: platform (console, handheld or PC),
   storefront (Steam, GOG, PSN, eShop…), complete in box.
 - **Search that forgives typos.** `zelad`, `blde runer` and `tolkein` all find

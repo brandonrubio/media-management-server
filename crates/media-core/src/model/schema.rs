@@ -660,36 +660,19 @@ const BOOK_STOREFRONT: FieldSpec = FieldSpec::new("storefront", "Store", FieldKi
     .hint("Where the digital copy is from.")
     .only(Applies::Formats(&[Format::Ebook, Format::Audiobook]));
 
+const FILM_STOREFRONT: FieldSpec = FieldSpec::new("storefront", "Store", FieldKind::Storefront)
+    .hint("Where the digital copy is from.")
+    .only(Applies::Formats(&[Format::DigitalVideo]));
+
 const FILM_TV_COPY: &[FieldSpec] = &[
     FORMAT,
-    STOREFRONT,
-    EDITION,
-    FieldSpec::new("region", "Region code", SHORT)
-        .hint("e.g. A, B, 1, 2 or region-free.")
-        .only(Applies::Physical),
+    FILM_STOREFRONT,
     FieldSpec::new(
         "discs",
         "Number of discs",
         FieldKind::Number { min: 1, max: 500 },
     )
     .only(Applies::Physical),
-    FieldSpec::new(
-        "sdh_subtitles",
-        "Has subtitles for the deaf and hard of hearing (SDH) or closed captions",
-        FieldKind::Flag,
-    ),
-    FieldSpec::new(
-        "audio_description",
-        "Has audio description",
-        FieldKind::Flag,
-    ),
-    FieldSpec::new("audio_languages", "Audio languages", FieldKind::List)
-        .hint("Separate several with commas."),
-    FieldSpec::new("subtitle_languages", "Subtitle languages", FieldKind::List)
-        .hint("Separate several with commas."),
-    FieldSpec::new("hdr", "HDR (HDR10 or Dolby Vision)", FieldKind::Flag)
-        .only(Applies::Formats(&[Format::UhdBluRay, Format::DigitalVideo])),
-    BARCODE,
     CONDITION,
     LOCATION,
     NOTES,

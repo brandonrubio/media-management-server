@@ -50,6 +50,35 @@ const IGNORED_KEYS: &[&str] = &[
     "updated_at",
 ];
 
+/// Work fields that were removed. Titles and copies saved before then still
+/// carry them, so they are ignored rather than rejected as unknown.
+const fn retired_work_keys(category: Category) -> &'static [&'static str] {
+    match category {
+        Category::Book => &["series"],
+        Category::GraphicNovel => &["series", "volume"],
+        _ => &[],
+    }
+}
+
+/// Copy fields that were removed, ignored for the same reason.
+const fn retired_copy_keys(category: Category) -> &'static [&'static str] {
+    match category {
+        Category::FilmTv => &[
+            "edition",
+            "region",
+            "sdh_subtitles",
+            "audio_description",
+            "audio_languages",
+            "subtitle_languages",
+            "hdr",
+            "identifier",
+        ],
+        Category::Book => &["narrators", "signed"],
+        Category::GraphicNovel => &["signed"],
+        _ => &[],
+    }
+}
+
 /// Validates a work. With `strict`, unknown keys are errors (for the API);
 /// otherwise they are ignored (for forms).
 pub fn validate_work(
@@ -63,7 +92,8 @@ pub fn validate_work(
     let mut clean = clean_fields(category, fields, None, draft, prefix, &mut errors);
     let external_ids = external_ids(draft.get("external_ids"), prefix, &mut errors);
     if strict {
-        unknown_keys(fields, draft, &["external_ids"], prefix, &mut errors);
+        let ignored = [&["external_ids"], retired_work_keys(category)].concat();
+        unknown_keys(fields, draft, &ignored, prefix, &mut errors);
     }
     if !errors.is_empty() {
         return Err(errors);
@@ -116,7 +146,13 @@ pub fn validate_copy(
         .collect();
     let mut clean = clean_fields(category, &others, format, draft, prefix, &mut errors);
     if strict {
-        unknown_keys(fields, draft, &[], prefix, &mut errors);
+        unknown_keys(
+            fields,
+            draft,
+            retired_copy_keys(category),
+            prefix,
+            &mut errors,
+        );
     }
     match format {
         Some(format) if errors.is_empty() => Ok(CopyInput {
@@ -499,11 +535,37 @@ mod tests {
         assert_eq!(errors.len(), 1);
         assert_eq!(errors[0].field, "copy_discs");
 
+        // A copy saved before a field was removed can still be edited.
+        let old = draft(&[("format", "dvd".into()), ("region", "2".into())]);
+        let c = validate_copy(Category::FilmTv, &old, "", true).unwrap();
+        assert!(c.details.is_empty());
+
         let missing = validate_copy(Category::FilmTv, &Draft::new(), "", false).unwrap_err();
         assert_eq!(missing[0].message, "Select a format");
         // A format from another category is rejected.
         let wrong = draft(&[("format", "cartridge".into())]);
         assert!(validate_copy(Category::Book, &wrong, "", false).is_err());
+    }
+
+    #[test]
+    fn removed_fields_do_not_block_edits() {
+        for (category, key) in [
+            (Category::Book, "series"),
+            (Category::GraphicNovel, "volume"),
+        ] {
+            let d = draft(&[("title", "Dune".into()), (key, "1".into())]);
+            let w = validate_work(category, &d, "", true).unwrap();
+            assert!(w.details.is_empty());
+        }
+        for (category, key) in [
+            (Category::Book, "narrators"),
+            (Category::Book, "signed"),
+            (Category::GraphicNovel, "signed"),
+        ] {
+            let d = draft(&[("format", "hardcover".into()), (key, "yes".into())]);
+            let c = validate_copy(category, &d, "", true).unwrap();
+            assert!(c.details.is_empty());
+        }
     }
 
     #[test]

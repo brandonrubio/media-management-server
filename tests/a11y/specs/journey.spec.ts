@@ -38,8 +38,7 @@ test('add, describe, cover, find, export and delete a film without JavaScript', 
   // A second format of the same title.
   await page.getByRole('link', { name: 'Add another copy or format' }).press('Enter');
   await page.getByLabel('4K Ultra HD Blu-ray').check();
-  await page.getByLabel(/deaf and hard of hearing/).check();
-  await page.getByLabel(/audio description/i).check();
+  await page.getByLabel(/Number of discs/).fill('2');
   await page.getByRole('button', { name: 'Add copy' }).press('Enter');
   await expect(page.getByRole('status')).toHaveText('Copy added.');
 
@@ -57,11 +56,10 @@ test('add, describe, cover, find, export and delete a film without JavaScript', 
   await expect(page.getByRole('status')).toContainText('Cover accepted');
   await expect(page.getByRole('img', { name: 'Cover of Blade Runner' })).toBeVisible();
 
-  // Find it with the accessibility filters, then with a misspelt search.
+  // Find it with the format filter, then with a misspelt search.
   await page.goto('/?category=film_tv');
   await page.getByText('Filters and sorting').click();
-  await page.getByLabel(/subtitles for the deaf|captions/i).first().check();
-  await page.getByLabel(/audio description/i).first().check();
+  await page.getByLabel('Format', { exact: true }).selectOption('uhd_blu_ray');
   await page.getByRole('button', { name: 'Search' }).press('Enter');
   await expect(page.getByRole('link', { name: 'Blade Runner' })).toBeVisible();
   await page.getByRole('searchbox').fill('blade runer');
