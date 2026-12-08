@@ -186,6 +186,8 @@ struct FieldError: Decodable, Hashable, Sendable {
 struct Option: Decodable, Hashable, Sendable {
     let value: String
     let label: String
+    /// For formats: owned as a file or licence rather than a physical object.
+    var digital: Bool? = nil
 }
 
 struct FieldKind: Decodable, Hashable, Sendable {
@@ -218,10 +220,17 @@ struct FieldSchema: Decodable, Hashable, Identifiable, Sendable {
     let required: Bool
     let hint: String?
     let kind: FieldKind
+    /// "always", "physical", "storefront" or a list of format keys, from the server.
+    let appliesTo: [String]
+    /// Only asked when this other flag field is ticked.
+    let dependsOn: String?
 
     var id: String { key }
 
-    init(key: String, label: String, required: Bool = false, hint: String? = nil, kind: FieldKind) {
+    init(key: String, label: String, required: Bool = false, hint: String? = nil, kind: FieldKind,
+         appliesTo: [String] = ["always"], dependsOn: String? = nil) {
+        self.appliesTo = appliesTo
+        self.dependsOn = dependsOn
         self.key = key
         self.label = label
         self.required = required
@@ -229,7 +238,11 @@ struct FieldSchema: Decodable, Hashable, Identifiable, Sendable {
         self.kind = kind
     }
 
-    enum CodingKeys: String, CodingKey { case key, label, required, hint, kind }
+    enum CodingKeys: String, CodingKey {
+        case key, label, required, hint, kind
+        case appliesTo = "applies_to"
+        case dependsOn = "depends_on"
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -238,6 +251,12 @@ struct FieldSchema: Decodable, Hashable, Identifiable, Sendable {
         required = try c.decodeIfPresent(Bool.self, forKey: .required) ?? false
         hint = try c.decodeIfPresent(String.self, forKey: .hint)
         kind = try c.decode(FieldKind.self, forKey: .kind)
+        if let one = try? c.decode(String.self, forKey: .appliesTo) {
+            appliesTo = [one]
+        } else {
+            appliesTo = (try? c.decode([String].self, forKey: .appliesTo)) ?? ["always"]
+        }
+        dependsOn = try c.decodeIfPresent(String.self, forKey: .dependsOn)
     }
 }
 

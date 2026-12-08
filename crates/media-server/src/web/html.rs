@@ -6,7 +6,9 @@
 
 use std::fmt::{self, Write as _};
 
-use media_core::model::{Category, FieldError, FieldKind, FieldSpec, PLATFORM_GROUPS, plain_text};
+use media_core::model::{
+    Applies, Category, FieldError, FieldKind, FieldSpec, PLATFORM_GROUPS, plain_text,
+};
 use serde_json::Value;
 
 pub const APP_NAME: &str = "Media Inventory";
@@ -359,6 +361,44 @@ pub fn draft_text(value: Option<&Value>) -> String {
 /// Renders one schema field as a form control. `prefix` keeps work and copy
 /// fields apart when they share a form.
 pub fn schema_field(
+    out: &mut String,
+    category: Category,
+    spec: &FieldSpec,
+    prefix: &str,
+    value: Option<&Value>,
+    errors: &[FieldError],
+    known_platforms: &[String],
+) {
+    // Fields that only apply to some formats, or after a box is ticked, are
+    // wrapped so the stylesheet can hide them until they are relevant (browsers
+    // without `:has()` just show every field).
+    let mut attrs = String::new();
+    if !matches!(spec.applies, Applies::Always) {
+        let keys: Vec<&str> = category
+            .formats()
+            .iter()
+            .filter(|f| spec.applies.includes(**f))
+            .map(|f| f.key())
+            .collect();
+        w!(
+            attrs,
+            " data-format-field=\"{prefix}format\" data-formats=\"{}\"",
+            keys.join(" ")
+        );
+    }
+    if let Some(flag) = spec.depends_on {
+        w!(attrs, " data-flag-field=\"{prefix}{flag}\"");
+    }
+    if attrs.is_empty() {
+        schema_field_inner(out, category, spec, prefix, value, errors, known_platforms);
+    } else {
+        w!(out, "<div class=\"conditional\"{attrs}>\n");
+        schema_field_inner(out, category, spec, prefix, value, errors, known_platforms);
+        out.push_str("</div>\n");
+    }
+}
+
+fn schema_field_inner(
     out: &mut String,
     category: Category,
     spec: &FieldSpec,
