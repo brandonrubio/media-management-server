@@ -484,6 +484,8 @@ pub struct FieldSpec {
     pub kind: FieldKind,
     pub required: bool,
     pub applies: Applies,
+    /// Only asked when this other (flag) field is ticked.
+    pub depends_on: Option<&'static str>,
 }
 
 impl FieldSpec {
@@ -495,7 +497,13 @@ impl FieldSpec {
             kind,
             required: false,
             applies: Applies::Always,
+            depends_on: None,
         }
+    }
+
+    const fn when(mut self, flag: &'static str) -> Self {
+        self.depends_on = Some(flag);
+        self
     }
 
     const fn hint(mut self, hint: &'static str) -> Self {
@@ -553,6 +561,8 @@ const YEAR: FieldSpec =
 const GENRES: FieldSpec = FieldSpec::new("genres", "Genres", FieldKind::List)
     .hint("Separate several with commas. Pick a suggestion or type your own.");
 
+const IS_SERIES: FieldSpec = FieldSpec::new("is_series", "Part of a series", FieldKind::Flag);
+
 const FILM_TV_WORK: &[FieldSpec] = &[
     title("For TV, the show's name. Put the season number below."),
     FieldSpec::new("kind", "Kind", FieldKind::Choice(FILM_KINDS)),
@@ -583,8 +593,8 @@ const BOOK_WORK: &[FieldSpec] = &[
     title(""),
     creators("Authors", "Separate several with commas."),
     GENRES,
-    FieldSpec::new("series", "Series", TEXT),
-    FieldSpec::new("series_number", "Number in series", SHORT),
+    IS_SERIES,
+    FieldSpec::new("series_number", "Number in series", SHORT).when("is_series"),
     YEAR.hint("Year first published, e.g. 1954."),
     FieldSpec::new("publisher", "Publisher", TEXT),
     FieldSpec::new("language", "Language", SHORT),
@@ -605,8 +615,8 @@ const GRAPHIC_NOVEL_WORK: &[FieldSpec] = &[
     FieldSpec::new("artists", "Artists", FieldKind::List)
         .hint("Pencils, inks and colours. Separate several with commas."),
     GENRES,
-    FieldSpec::new("series", "Series", TEXT),
-    FieldSpec::new("volume", "Volume", SHORT),
+    IS_SERIES,
+    FieldSpec::new("series_number", "Number in series", SHORT).when("is_series"),
     FieldSpec::new("issues", "Issues collected", SHORT).hint("e.g. #1–6."),
     YEAR,
     FieldSpec::new("publisher", "Publisher", TEXT),
@@ -641,15 +651,14 @@ const CONDITION: FieldSpec =
     FieldSpec::new("condition", "Condition", FieldKind::Choice(CONDITIONS)).only(Applies::Physical);
 const LOCATION: FieldSpec = FieldSpec::new("location", "Location", TEXT)
     .hint("Where it is kept, e.g. “Living room shelf 2”, or which account it is on.");
-const ACQUIRED: FieldSpec = FieldSpec::new("acquired_on", "Date acquired", FieldKind::Date)
-    .hint("Year, month and day, e.g. 2024-03-17.");
 const BARCODE: FieldSpec = FieldSpec::new(
     "identifier",
     "Barcode (UPC or EAN)",
     FieldKind::Text { max: 100 },
 );
-const SIGNED: FieldSpec =
-    FieldSpec::new("signed", "Signed copy", FieldKind::Flag).only(Applies::Physical);
+const BOOK_STOREFRONT: FieldSpec = FieldSpec::new("storefront", "Store", FieldKind::Storefront)
+    .hint("Where the digital copy is from.")
+    .only(Applies::Formats(&[Format::Ebook, Format::Audiobook]));
 
 const FILM_TV_COPY: &[FieldSpec] = &[
     FORMAT,
@@ -683,22 +692,17 @@ const FILM_TV_COPY: &[FieldSpec] = &[
     BARCODE,
     CONDITION,
     LOCATION,
-    ACQUIRED,
     NOTES,
 ];
 
 const BOOK_COPY: &[FieldSpec] = &[
     FORMAT,
-    STOREFRONT,
+    BOOK_STOREFRONT,
     FieldSpec::new("identifier", "ISBN", FieldKind::Text { max: 100 })
         .hint("10 or 13 digits, from the back cover or copyright page."),
     FieldSpec::new("edition", "Edition", TEXT).hint("e.g. First edition, 2nd printing."),
-    FieldSpec::new("narrators", "Narrators", FieldKind::List)
-        .only(Applies::Formats(&[Format::Audiobook])),
-    SIGNED,
     CONDITION,
     LOCATION,
-    ACQUIRED,
     NOTES,
 ];
 
@@ -711,10 +715,8 @@ const GRAPHIC_NOVEL_COPY: &[FieldSpec] = &[
         FieldKind::Text { max: 100 },
     ),
     EDITION,
-    SIGNED,
     CONDITION,
     LOCATION,
-    ACQUIRED,
     NOTES,
 ];
 
@@ -737,12 +739,11 @@ const VIDEO_GAME_COPY: &[FieldSpec] = &[
     BARCODE,
     CONDITION,
     LOCATION,
-    ACQUIRED,
     NOTES,
 ];
 
 const OTHER_COPY: &[FieldSpec] = &[
-    FORMAT, EDITION, BARCODE, CONDITION, LOCATION, ACQUIRED, NOTES,
+    FORMAT, EDITION, BARCODE, CONDITION, LOCATION, NOTES,
 ];
 
 /// Lower-cases and turns `-` and spaces into `_`.

@@ -38,6 +38,7 @@ const MAX_LIST_ITEM_CHARS: usize = 200;
 
 /// Keys that may appear in API input but are not schema fields.
 const IGNORED_KEYS: &[&str] = &[
+    "acquired_on",
     "id",
     "work_id",
     "category",
@@ -152,6 +153,11 @@ fn clean_fields(
         {
             continue;
         }
+        if let Some(flag) = spec.depends_on
+            && !is_ticked(draft.get(flag))
+        {
+            continue;
+        }
         match coerce(category, spec, draft.get(spec.key)) {
             Ok(Some(value)) => {
                 clean.insert(spec.key.to_owned(), value);
@@ -165,6 +171,15 @@ fn clean_fields(
         }
     }
     clean
+}
+
+/// Whether a flag field's draft value means "yes".
+fn is_ticked(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => matches!(s.trim().to_lowercase().as_str(), "yes" | "on" | "true"),
+        _ => false,
+    }
 }
 
 fn unknown_keys(
@@ -430,14 +445,15 @@ mod tests {
             ("creators", "J. R. R. Tolkien".into()),
             ("genres", "Fantasy, Classics, fantasy".into()),
             ("pages", "310".into()),
-            ("series", "".into()),
+            ("series_number", "3".into()),
         ]);
         let w = validate_work(Category::Book, &d, "", false).unwrap();
         assert_eq!(w.title, "The Hobbit");
         assert_eq!(w.year, Some(1937));
         assert_eq!(w.genres, ["Fantasy", "Classics"]);
         assert_eq!(w.details.get("pages"), Some(&Value::from(310)));
-        assert!(!w.details.contains_key("series"));
+        // Not part of a series, so the number is dropped.
+        assert!(!w.details.contains_key("series_number"));
     }
 
     #[test]
@@ -476,13 +492,12 @@ mod tests {
         let disc = draft(&[
             ("format", "uhd-blu-ray".into()),
             ("sdh_subtitles", true.into()),
-            ("discs", 2.into()),
+            ("discs", 0.into()),
             ("storefront", "apple_tv".into()),
-            ("acquired_on", "2023-02-29".into()),
         ]);
         let errors = validate_copy(Category::FilmTv, &disc, "copy_", false).unwrap_err();
         assert_eq!(errors.len(), 1);
-        assert_eq!(errors[0].field, "copy_acquired_on");
+        assert_eq!(errors[0].field, "copy_discs");
 
         let missing = validate_copy(Category::FilmTv, &Draft::new(), "", false).unwrap_err();
         assert_eq!(missing[0].message, "Select a format");

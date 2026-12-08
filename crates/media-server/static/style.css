@@ -448,3 +448,28 @@ pre {
     grid-row: 1;
   }
 }
+
+/* Fields that only matter for some formats, or after a box is ticked
+   (see `schema_field`). Browsers without :has() show every field. */
+@supports selector(:has(*)) {
+  .conditional { display: none; }
+  form:has(input[type="radio"][name$="format"][value="dvd"]:checked) .conditional[data-formats~="dvd"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="blu_ray"]:checked) .conditional[data-formats~="blu_ray"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="uhd_blu_ray"]:checked) .conditional[data-formats~="uhd_blu_ray"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="digital_video"]:checked) .conditional[data-formats~="digital_video"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="hardcover"]:checked) .conditional[data-formats~="hardcover"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="paperback"]:checked) .conditional[data-formats~="paperback"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="mass_market_paperback"]:checked) .conditional[data-formats~="mass_market_paperback"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="trade_paperback"]:checked) .conditional[data-formats~="trade_paperback"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="omnibus"]:checked) .conditional[data-formats~="omnibus"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="single_issue"]:checked) .conditional[data-formats~="single_issue"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="ebook"]:checked) .conditional[data-formats~="ebook"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="digital_comic"]:checked) .conditional[data-formats~="digital_comic"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="audiobook"]:checked) .conditional[data-formats~="audiobook"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="disc"]:checked) .conditional[data-formats~="disc"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="cartridge"]:checked) .conditional[data-formats~="cartridge"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="code_in_box"]:checked) .conditional[data-formats~="code_in_box"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="digital_game"]:checked) .conditional[data-formats~="digital_game"].conditional:not([data-flag-field]) { display: block; }
+  form:has(input[type="radio"][name$="format"][value="other"]:checked) .conditional[data-formats~="other"].conditional:not([data-flag-field]) { display: block; }
+  form:has(#is_series:checked) .conditional[data-flag-field="is_series"] { display: block; }
+}
