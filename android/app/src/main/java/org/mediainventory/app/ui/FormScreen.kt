@@ -50,6 +50,24 @@ fun fieldsToJson(fields: List<FieldSchema>, values: Map<String, String>): JsonOb
     return JsonObject(out)
 }
 
+/**
+ * Whether a field is worth asking for now: format-specific fields follow the
+ * chosen format, and dependent fields follow their tick box.
+ */
+fun isFieldVisible(field: FieldSchema, all: List<FieldSchema>, values: Map<String, String>): Boolean {
+    if (field.depends_on != null && values[field.depends_on] != "true") return false
+    val applies = field.appliesList()
+    if (applies == listOf("always")) return true
+    val format = values["format"].orEmpty()
+    if (format.isEmpty()) return false
+    val digital = all.firstOrNull { it.key == "format" }?.kind?.options?.firstOrNull { it.value == format }?.digital ?: false
+    return when (applies) {
+        listOf("physical") -> !digital
+        listOf("storefront") -> digital || format == "code_in_box"
+        else -> format in applies
+    }
+}
+
 /** Maps API field names to form keys: "title" → "work.title", "copies[0].format" → "copy.format". */
 fun formErrorKey(error: FieldError, addingCopy: Boolean): String = when {
     error.field.startsWith("copies[0].") -> "copy." + error.field.removePrefix("copies[0].")
@@ -116,14 +134,16 @@ fun FormScreen(
                 Status("There ${if (errors.size == 1) "is 1 problem" else "are ${errors.size} problems"}: " + errors.values.joinToString(" "), isError = true)
             }
             if (!addingCopy) {
-                c.work_fields.forEach { field ->
+                val workValues = values.filterKeys { it.startsWith("work.") }.mapKeys { it.key.removePrefix("work.") }
+                c.work_fields.filter { isFieldVisible(it, c.work_fields, workValues) }.forEach { field ->
                     SchemaField(field, values["work.${field.key}"].orEmpty(), errors["work.${field.key}"]) {
                         values["work.${field.key}"] = it
                     }
                 }
                 Heading("Your copy")
             }
-            c.copy_fields.forEach { field ->
+            val copyValues = values.filterKeys { it.startsWith("copy.") }.mapKeys { it.key.removePrefix("copy.") }
+            c.copy_fields.filter { isFieldVisible(it, c.copy_fields, copyValues) }.forEach { field ->
                 SchemaField(field, values["copy.${field.key}"].orEmpty(), errors["copy.${field.key}"]) {
                     values["copy.${field.key}"] = it
                 }

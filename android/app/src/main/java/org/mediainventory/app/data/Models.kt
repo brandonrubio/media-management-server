@@ -1,7 +1,11 @@
 package org.mediainventory.app.data
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** Types matching the server's /api/v1 JSON. Unknown keys are ignored. */
 
@@ -62,7 +66,7 @@ data class WorkPage(val items: List<Work>, val total: Int = items.size, val next
 data class FieldError(val field: String = "", val message: String)
 
 @Serializable
-data class Option(val value: String, val label: String)
+data class Option(val value: String, val label: String, val digital: Boolean? = null)
 
 @Serializable
 data class FieldKind(
@@ -78,7 +82,18 @@ data class FieldSchema(
     val required: Boolean = false,
     val hint: String? = null,
     val kind: FieldKind,
+    /** "always", "physical", "storefront" or a list of format keys. */
+    val applies_to: JsonElement? = null,
+    /** Only asked when this other flag field is ticked. */
+    val depends_on: String? = null,
 )
+
+/** The format keys a field is limited to, "physical", "storefront", or "always". */
+fun FieldSchema.appliesList(): List<String> = when (val a = applies_to) {
+    is JsonArray -> a.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+    is JsonPrimitive -> listOfNotNull(a.contentOrNull)
+    else -> listOf("always")
+}
 
 @Serializable
 data class CategorySchema(

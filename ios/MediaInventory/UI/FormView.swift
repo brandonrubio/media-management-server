@@ -34,13 +34,13 @@ struct FormView: View {
                 }
                 if !addingCopy {
                     Section("Title") {
-                        ForEach(category.workFields) { field in
+                        ForEach(category.workFields.filter { Forms.isVisible($0, in: category.workFields, values: fields("work.")) }) { field in
                             SchemaField(field: field, value: binding("work.\(field.key)"), error: errors["work.\(field.key)"])
                         }
                     }
                 }
                 Section(addingCopy ? "The copy" : "Your copy") {
-                    ForEach(category.copyFields) { field in
+                    ForEach(category.copyFields.filter { Forms.isVisible($0, in: category.copyFields, values: fields("copy.")) }) { field in
                         SchemaField(field: field, value: binding("copy.\(field.key)"), error: errors["copy.\(field.key)"])
                     }
                 }
