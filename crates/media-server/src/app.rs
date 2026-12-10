@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use media_core::autofill::Autofill;
+use media_core::cover_lookup::CoverLookup;
 use media_core::covers::CoverGenerator;
 use media_core::store::sqlite::SqliteStore;
 use media_core::store::{Scope, Settings, Store, StoreError};
@@ -21,6 +23,10 @@ pub struct App {
     pub settings: SqliteStore,
     pub config: Arc<Config>,
     pub covers: Option<Arc<dyn CoverGenerator>>,
+    /// Photo autofill for the add form; `None` hides it.
+    pub autofill: Option<Arc<Autofill>>,
+    /// Finds official cover art online; `None` when turned off.
+    pub cover_lookup: Option<Arc<dyn CoverLookup>>,
 }
 
 impl App {
@@ -34,11 +40,24 @@ impl App {
             &config.cover_generator,
             config.cover_generator_token.clone(),
         )?;
+        let autofill = media_core::autofill::from_setting(
+            &config.autofill,
+            config.autofill_token.clone(),
+            &config.autofill_model,
+            config.autofill_book_lookup,
+        )?;
+        let cover_lookup: Option<Arc<dyn CoverLookup>> = config.cover_lookup.then(|| {
+            Arc::new(media_core::cover_lookup::OnlineCovers::new(
+                config.tmdb_token.clone(),
+            )) as Arc<dyn CoverLookup>
+        });
         Ok(Self {
             store,
             settings,
             config,
             covers,
+            autofill,
+            cover_lookup,
         })
     }
 
@@ -48,12 +67,15 @@ impl App {
         settings: SqliteStore,
         config: Arc<Config>,
         covers: Option<Arc<dyn CoverGenerator>>,
+        autofill: Option<Arc<Autofill>>,
     ) -> Self {
         Self {
             store,
             settings,
             config,
             covers,
+            autofill,
+            cover_lookup: None,
         }
     }
 }

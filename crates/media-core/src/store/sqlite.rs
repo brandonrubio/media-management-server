@@ -199,6 +199,31 @@ CREATE TABLE integrations (
     last_sync_status TEXT
 );
 ",
+    // 3: TV seasons are recorded per package. A title's season moves onto
+    // its copies that do not say what they hold, and "TV season" titles
+    // become "TV series".
+    r"
+UPDATE copies
+SET details = json_set(
+        details,
+        '$.contents', 'season',
+        '$.season', (SELECT json_extract(w.details, '$.season') FROM works w WHERE w.id = copies.work_id)
+    ),
+    version = version + 1
+WHERE json_type(details, '$.contents') IS NULL
+  AND work_id IN (
+    SELECT id FROM works
+    WHERE category = 'film_tv' AND json_type(details, '$.season') = 'integer'
+  );
+UPDATE works
+SET details = json_remove(details, '$.season'),
+    version = version + 1
+WHERE category = 'film_tv' AND json_type(details, '$.season') IS NOT NULL;
+UPDATE works
+SET details = json_set(details, '$.kind', 'tv_series'),
+    version = version + 1
+WHERE category = 'film_tv' AND json_extract(details, '$.kind') = 'tv_season';
+",
 ];
 
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
@@ -1289,6 +1314,50 @@ pub(crate) mod tests {
             .create_work(&work_input(Category::Other, &[("title", "X")]), &[])
             .unwrap();
         assert_eq!(next.id, 5);
+    }
+
+    #[test]
+    fn migrates_title_seasons_to_packages() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        configure(&conn).unwrap();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATIONS[0]).unwrap();
+        tx.execute_batch(MIGRATIONS[1]).unwrap();
+        tx.pragma_update(None, "user_version", 2).unwrap();
+        tx.commit().unwrap();
+        conn.execute_batch(
+            r#"INSERT INTO works (id, category, title, details) VALUES
+                 (1, 'film_tv', 'Breaking Bad', '{"kind":"tv_season","season":2}'),
+                 (2, 'film_tv', 'Alien', '{"kind":"film"}');
+               INSERT INTO copies (id, work_id, format, details) VALUES
+                 (1, 1, 'blu_ray', '{"discs":3}'),
+                 (2, 1, 'dvd', '{"contents":"complete_series"}'),
+                 (3, 2, 'dvd', '{}');"#,
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        let dir = TempDir::new();
+        let mut store = SqliteStore {
+            conn,
+            path: ":memory:".into(),
+            photos_dir: dir.0.clone(),
+            covers_dir: dir.0.clone(),
+            works_cache: None,
+        };
+        let works = store.list_works().unwrap();
+        let bb = works.iter().find(|w| w.id == 1).unwrap();
+        assert!(!bb.details.contains_key("season"));
+        assert_eq!(bb.details["kind"], "tv_series");
+        assert_eq!(bb.copies[0].details["contents"], "season");
+        assert_eq!(bb.copies[0].details["season"], 2);
+        assert_eq!(bb.copies[0].details["discs"], 3);
+        assert_eq!(bb.copies[0].contents_label().as_deref(), Some("Season 2"));
+        // A copy that already says what it holds is left alone.
+        assert_eq!(bb.copies[1].details["contents"], "complete_series");
+        assert!(!bb.copies[1].details.contains_key("season"));
+        let alien = works.iter().find(|w| w.id == 2).unwrap();
+        assert!(alien.copies[0].details.is_empty());
+        assert_eq!(alien.details["kind"], "film");
     }
 
     #[test]

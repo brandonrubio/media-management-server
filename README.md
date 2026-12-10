@@ -8,14 +8,19 @@ in an open format, and usable by everyone.
   4K UHD are copies of it. *Hades* is one game; your Switch cartridge and Steam
   copy are copies of it.
 - **Fields that fit each kind of media.** Film & TV: directors, cast, running
-  time, age rating, number of discs. Books and graphic novels:
+  time, age rating, number of discs, what each package holds (whole series,
+  seasons or part of a season), barcode. Books and graphic novels:
   authors, genres, series, ISBN. Games: platform (console, handheld or PC),
   storefront (Steam, GOG, PSN, eShop…), complete in box.
 - **Search that forgives typos.** `zelad`, `blde runer` and `tolkein` all find
   what you meant.
-- **Photos and covers.** Take photos with your phone; turn one into a clean
-  cover with a pluggable [cover generator](docs/covers.md) (scaffold, no model
-  shipped).
+- **Fill in from photos.** Photograph the front, back and spine, and the add
+  form is filled in by AI (Claude, or your own model), with books looked up
+  by ISBN. You check everything before saving. See [autofill](docs/autofill.md).
+- **Photos and covers.** Official cover art is found for new titles (Open
+  Library for books, TMDB for film and TV) for you to accept. Take photos with
+  your phone; turn one into a clean cover with a pluggable
+  [cover generator](docs/covers.md) (scaffold, no model shipped).
 - **Integrations.** Jellyfin, Emby, OPDS e-book and comic servers (Calibre,
   Kavita, Komga) and Steam. See [integrations](docs/integrations.md).
 - **Accessible.** WCAG 2.2 AA as the bar: plain HTML with no JavaScript,

@@ -219,6 +219,14 @@ pub const ROUTES: &[Route] = &[
         "Cover",
     ),
     r(
+        "POST",
+        "/autofill",
+        "Works",
+        "Suggest field values from photos of the front, back and spine (needs autofill; saves nothing)",
+        "scan",
+        "Suggestion",
+    ),
+    r(
         "GET",
         "/covers/{id}",
         "Covers",
@@ -395,6 +403,7 @@ fn dispatch(app: &mut App, req: &Request, segments: &[&str]) -> ApiResult {
         }
         (Post, ["photos", id, "generate-cover"]) => generate_cover(app, id_of(id)?),
         (Post, ["works", id, "covers"]) => add_cover(app, req, id_of(id)?),
+        (Post, ["autofill"]) => autofill(app, req),
         (Get, ["covers", id]) => {
             let (cover, _) = app
                 .store
@@ -882,6 +891,57 @@ fn add_cover(app: &mut App, req: &Request, work_id: i64) -> ApiResult {
         )
         .map_err(store_error)?;
     Ok(Response::json(201, &cover).with_header("Location", format!("/api/v1/covers/{}", cover.id)))
+}
+
+fn autofill(app: &mut App, req: &Request) -> ApiResult {
+    use media_core::autofill::{ScanPhoto, Side};
+    let Some(autofill) = app.autofill.clone() else {
+        return Err(Response::problem(
+            501,
+            "No autofill",
+            "This server has no photo autofill. Set MEDIA_AUTOFILL to enable it.",
+            Value::Null,
+        ));
+    };
+    let form = crate::http::Form::from_request(req)
+        .map_err(|e| Response::problem(e.status, "Bad request", e.message, Value::Null))?;
+    let category =
+        media_core::model::Category::from_key(form.text("category")).ok_or_else(|| {
+            invalid(vec![FieldError::new(
+                "category",
+                "Use film_tv, book, graphic_novel, video_game or other",
+            )])
+        })?;
+    let mut photos = Vec::new();
+    let mut errors = Vec::new();
+    for side in Side::ALL {
+        if let Some(file) = form.files(&[side.key()]).first() {
+            match ImageKind::sniff(&file.data) {
+                Some(kind) => photos.push(ScanPhoto {
+                    side,
+                    data: file.data.clone(),
+                    kind,
+                }),
+                None => errors.push(FieldError::new(
+                    side.key(),
+                    "Not a supported image: use JPEG, PNG, GIF or WebP",
+                )),
+            }
+        }
+    }
+    if photos.is_empty() && errors.is_empty() {
+        errors.push(FieldError::new(
+            "front",
+            "Send at least one of front, back or spine",
+        ));
+    }
+    if !errors.is_empty() {
+        return Err(invalid(errors));
+    }
+    autofill
+        .suggest(category, &photos)
+        .map(|suggestion| Response::json(200, &suggestion))
+        .map_err(|message| Response::problem(502, "Autofill failed", &message, Value::Null))
 }
 
 fn generate_cover(app: &mut App, photo_id: i64) -> ApiResult {

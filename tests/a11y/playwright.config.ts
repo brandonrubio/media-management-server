@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-// The server under test: a fresh data folder, a cover generator that needs
-// no AI (so the review flow can be tested), and a fixed port.
+// The server under test: a fresh data folder, a cover generator and photo
+// autofill that need no AI (so their flows can be tested), and a fixed port.
 const PORT = Number(process.env.A11Y_PORT ?? 18190);
 
 export default defineConfig({
@@ -25,6 +25,7 @@ export default defineConfig({
       MEDIA_BIND: `127.0.0.1:${PORT}`,
       MEDIA_DATA_DIR: '.data',
       MEDIA_COVER_GENERATOR: 'passthrough',
+      MEDIA_AUTOFILL: 'demo',
     },
   },
 });

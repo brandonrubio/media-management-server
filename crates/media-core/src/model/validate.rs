@@ -114,6 +114,20 @@ pub fn validate_copy(
         .filter(|f| f.key != "format")
         .collect();
     let mut clean = clean_fields(category, &others, format, draft, prefix, &mut errors);
+    check_order(
+        &clean,
+        ("season_from", "season_to"),
+        prefix,
+        "Must be the same as or after “From season”",
+        &mut errors,
+    );
+    check_order(
+        &clean,
+        ("part", "parts"),
+        prefix,
+        "Must be at least the part number",
+        &mut errors,
+    );
     if strict {
         unknown_keys(fields, draft, &[], prefix, &mut errors);
     }
@@ -151,8 +165,8 @@ fn clean_fields(
         {
             continue;
         }
-        if let Some(flag) = spec.depends_on
-            && !is_ticked(draft.get(flag))
+        if let Some(other) = spec.depends_on
+            && !condition_met(spec, draft.get(other))
         {
             continue;
         }
@@ -169,6 +183,31 @@ fn clean_fields(
         }
     }
     clean
+}
+
+/// Reports `later` when it is smaller than `earlier` (both cleaned numbers).
+fn check_order(
+    clean: &Map<String, Value>,
+    (earlier, later): (&str, &str),
+    prefix: &str,
+    message: &str,
+    errors: &mut Vec<FieldError>,
+) {
+    let number = |key: &str| clean.get(key).and_then(Value::as_i64);
+    if let (Some(a), Some(b)) = (number(earlier), number(later))
+        && b < a
+    {
+        errors.push(FieldError::new(format!("{prefix}{later}"), message));
+    }
+}
+
+/// Whether the field `spec` depends on has a value that shows `spec`.
+fn condition_met(spec: &FieldSpec, value: Option<&Value>) -> bool {
+    if spec.depends_values.is_empty() {
+        return is_ticked(value);
+    }
+    let choice = value.and_then(Value::as_str).map(normalize_key);
+    choice.is_some_and(|c| spec.depends_values.contains(&c.as_str()))
 }
 
 /// Whether a flag field's draft value means "yes".
@@ -509,5 +548,70 @@ mod tests {
         assert!(!is_valid_date("2023-02-29"));
         assert!(!is_valid_date("2024-13-01"));
         assert!(!is_valid_date("24-01-01"));
+    }
+
+    #[test]
+    fn package_contents_depend_on_the_choice() {
+        let draft = |pairs: &[(&str, &str)]| -> Draft {
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), Value::String((*v).to_owned())))
+                .collect()
+        };
+        let copy = validate_copy(
+            Category::FilmTv,
+            &draft(&[
+                ("format", "blu_ray"),
+                ("contents", "season_part"),
+                ("season", "1"),
+                ("part", "2"),
+                ("parts", "2"),
+                ("season_to", "4"),
+            ]),
+            "",
+            false,
+        )
+        .unwrap();
+        assert_eq!(copy.details["season"], 1);
+        assert_eq!(copy.details["part"], 2);
+        // Not shown for "Part of a season", so dropped.
+        assert!(!copy.details.contains_key("season_to"));
+
+        let copy = validate_copy(
+            Category::FilmTv,
+            &draft(&[("format", "dvd"), ("season", "3"), ("part", "1")]),
+            "",
+            false,
+        )
+        .unwrap();
+        assert!(copy.details.is_empty());
+
+        let errors = validate_copy(
+            Category::FilmTv,
+            &draft(&[
+                ("format", "dvd"),
+                ("contents", "seasons"),
+                ("season_from", "3"),
+                ("season_to", "2"),
+            ]),
+            "copy_",
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(errors[0].field, "copy_season_to");
+
+        let errors = validate_copy(
+            Category::FilmTv,
+            &draft(&[
+                ("format", "dvd"),
+                ("contents", "season_part"),
+                ("part", "3"),
+                ("parts", "2"),
+            ]),
+            "",
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(errors[0].field, "parts");
     }
 }

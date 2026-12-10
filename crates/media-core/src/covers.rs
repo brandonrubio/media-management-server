@@ -45,7 +45,7 @@ pub struct CoverHints {
 impl CoverHints {
     pub fn for_work(work: &Work, format: Format) -> Self {
         let mut extra = serde_json::Map::new();
-        for key in ["series_number", "publisher", "studio", "season"] {
+        for key in ["series_number", "publisher", "studio"] {
             if let Some(v) = work.details.get(key) {
                 extra.insert(key.to_owned(), v.clone());
             }

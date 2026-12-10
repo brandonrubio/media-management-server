@@ -435,3 +435,72 @@ impl FirstToken for media_server::App {
         self.settings.list_tokens().unwrap()[0].id
     }
 }
+
+#[test]
+fn package_contents_show_the_right_season_fields() {
+    use media_core::model::Category;
+    let mut s = TestServer::new();
+    // Every choice that shows other fields has a stylesheet rule for it.
+    let css = text(&s.get("/static/style.css"));
+    for category in Category::ALL {
+        for spec in category.work_fields().iter().chain(category.copy_fields()) {
+            for value in spec.depends_values {
+                let rule = format!(
+                    "option[value=\"{value}\"]:checked) .conditional[data-choice-values~=\"{value}\"]"
+                );
+                assert!(css.contains(&rule), "no rule for {} = {value}", spec.key);
+            }
+        }
+    }
+    let page = text(&s.get("/works/new?category=film_tv"));
+    assert!(page.contains("id=\"copy_contents\""));
+    assert!(
+        page.contains(
+            "data-choice-field=\"copy_contents\" data-choice-values=\"season season_part\""
+        )
+    );
+    // Physical discs have a barcode field again, filled in by autofill.
+    assert!(page.contains("id=\"copy_identifier\""));
+    // The title no longer has a season of its own.
+    assert!(!page.contains("id=\"season\""));
+
+    // Scooby-Doo: season 1 in two parts, then season 2.
+    let r = s.post(
+        "/works",
+        &[
+            ("category", "film_tv"),
+            ("title", "Scooby-Doo! Mystery Incorporated"),
+            ("kind", "tv_series"),
+            ("copy_format", "blu_ray"),
+            ("copy_contents", "season_part"),
+            ("copy_season", "1"),
+            ("copy_part", "1"),
+            ("copy_parts", "2"),
+            ("copy_identifier", "883929452829"),
+            // Belongs to "Several seasons", so it is dropped.
+            ("copy_season_to", "9"),
+        ],
+    );
+    assert_eq!(r.status, 303, "{}", text(&r));
+    let id = location_id(&r);
+    let r = s.post(
+        &format!("/works/{id}/copies"),
+        &[
+            ("format", "blu_ray"),
+            ("contents", "seasons"),
+            ("season_from", "2"),
+            ("season_to", "2"),
+        ],
+    );
+    assert_eq!(r.status, 303, "{}", text(&r));
+    let page = text(&s.get(&format!("/works/{id}")));
+    assert!(page.contains("Blu-ray · Season 1, part 1 of 2"), "{page}");
+    assert!(page.contains("Blu-ray · Season 2"));
+    let work = s.app.store.get_work(id).unwrap().unwrap();
+    assert!(!work.copies[0].details.contains_key("season_to"));
+    assert_eq!(work.copies[0].identifier.as_deref(), Some("883929452829"));
+
+    // Search finds a package by what it holds.
+    let page = text(&s.get("/?q=season+2"));
+    assert!(page.contains("Scooby-Doo! Mystery Incorporated"));
+}

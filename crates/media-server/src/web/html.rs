@@ -80,6 +80,22 @@ impl Notice {
             "cover-accepted" => Self::Success("Cover accepted. It is now shown for this title."),
             "cover-rejected" => Self::Success("Cover rejected. It is no longer shown."),
             "cover-deleted" => Self::Success("Cover deleted."),
+            "created-photo-cover" => {
+                Self::Success("Title added. Your photo of the front is its cover.")
+            }
+            "created-photo-cover-found" => Self::Success(
+                "Title added. Your photo of the front is its cover. A cover was also found online: review it under “Cover image” if you prefer it.",
+            ),
+            "cover-found" => Self::Success(
+                "Title added. A cover was found online: review it under “Cover image”.",
+            ),
+            "cover-found-again" => {
+                Self::Success("A cover was found online. Review it under “Cover image”.")
+            }
+            "cover-not-found" => Self::Error("No cover was found online for this title."),
+            "cover-lookup-failed" => {
+                Self::Error("Could not look for a cover online. Try again later.")
+            }
             "token-revoked" => {
                 Self::Success("API token revoked. Apps using it can no longer connect.")
             }
@@ -386,8 +402,16 @@ pub fn schema_field(
             keys.join(" ")
         );
     }
-    if let Some(flag) = spec.depends_on {
-        w!(attrs, " data-flag-field=\"{prefix}{flag}\"");
+    if let Some(other) = spec.depends_on {
+        if spec.depends_values.is_empty() {
+            w!(attrs, " data-flag-field=\"{prefix}{other}\"");
+        } else {
+            w!(
+                attrs,
+                " data-choice-field=\"{prefix}{other}\" data-choice-values=\"{}\"",
+                spec.depends_values.join(" ")
+            );
+        }
     }
     if attrs.is_empty() {
         schema_field_inner(out, category, spec, prefix, value, errors, known_platforms);

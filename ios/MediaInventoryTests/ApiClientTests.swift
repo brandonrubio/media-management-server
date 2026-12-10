@@ -160,6 +160,19 @@ final class FormTests: XCTestCase {
         XCTAssertEqual(Forms.errorKey(FieldError(field: "format", message: "x"), addingCopy: true), "copy.format")
     }
 
+    func testDependentFieldsFollowTheirChoiceOrFlag() {
+        let season = FieldSchema(key: "season", label: "Season", kind: FieldKind(type: "number", options: []),
+                                 dependsOn: "contents", dependsValues: ["season", "season_part"])
+        let seriesNumber = FieldSchema(key: "series_number", label: "No.", kind: FieldKind(type: "text", options: []),
+                                       dependsOn: "is_series")
+        let all = [field("contents", "choice"), season, seriesNumber]
+        XCTAssertTrue(Forms.isVisible(season, in: all, values: ["contents": "season_part"]))
+        XCTAssertFalse(Forms.isVisible(season, in: all, values: ["contents": "complete_series"]))
+        XCTAssertFalse(Forms.isVisible(season, in: all, values: [:]))
+        XCTAssertTrue(Forms.isVisible(seriesNumber, in: all, values: ["is_series": "true"]))
+        XCTAssertFalse(Forms.isVisible(seriesNumber, in: all, values: ["is_series": "false"]))
+    }
+
     func testLabelsUseOptionText() {
         let format = field("format", "choice", [Option(value: "dvd", label: "DVD")])
         XCTAssertEqual(Labels.value(format, .string("dvd")), "DVD")

@@ -77,6 +77,16 @@ fn media_for(kind: &str) -> Value {
             json!({ "application/x-tar": { "schema": { "type": "string", "format": "binary" } } })
         }
         "csv" => json!({ "text/csv": { "schema": { "type": "string" } } }),
+        "scan" => json!({ "multipart/form-data": { "schema": {
+            "type": "object",
+            "required": ["category"],
+            "properties": {
+                "category": { "type": "string", "description": "film_tv, book, graphic_novel, video_game or other" },
+                "front": { "type": "string", "format": "binary" },
+                "back": { "type": "string", "format": "binary" },
+                "spine": { "type": "string", "format": "binary" },
+            },
+        } } }),
         "object" => json!({ "application/json": { "schema": { "type": "object" } } }),
         name => {
             json!({ "application/json": { "schema": { "$ref": format!("#/components/schemas/{name}") } } })
@@ -109,7 +119,7 @@ fn operation(route: &Route) -> Value {
     if route.writes {
         responses.insert("403".into(), problem("The token is read-only"));
     }
-    if route.body == "json" || route.body == "image" {
+    if matches!(route.body, "json" | "image" | "scan") {
         responses.insert(
             "422".into(),
             problem("Invalid data; `errors` lists each field"),
@@ -337,6 +347,16 @@ pub fn openapi() -> Value {
                 },
                 "Integrations": { "type": "object", "properties": { "items": { "type": "array", "items": { "type": "object" } } } },
                 "SyncReport": { "type": "object" },
+                "Suggestion": {
+                    "type": "object",
+                    "description": "Proposed values; nothing is saved",
+                    "properties": {
+                        "work": { "type": "object", "description": "Work fields, by key" },
+                        "copy": { "type": "object", "description": "Copy fields, by key" },
+                        "sources": { "type": "object", "additionalProperties": { "enum": ["photos", "open_library"] }, "description": "Where each value came from, by form field name (copy fields have a copy_ prefix)" },
+                        "notes": { "type": "array", "items": { "type": "string" } },
+                    },
+                },
             },
         },
     })
@@ -359,7 +379,7 @@ The machine-readable description is at <a href=\"/api/v1/openapi.json\">/api/v1/
 <p>Command-line and AI assistant users can also use the <code>media</code> command and the <code>media-mcp</code> server, which wrap this API.</p>\n\
 <h2 id=\"rules-heading\">How it works</h2>\n\
 <ul>\n\
-<li>A <strong>work</strong> is a title (a film, TV season, book, graphic novel or game). A <strong>copy</strong> is one edition you own in one format, for example the DVD and the 4K Blu-ray of the same film.</li>\n\
+<li>A <strong>work</strong> is a title (a film, TV show, book, graphic novel or game). A <strong>copy</strong> is one edition you own in one format, for example the DVD and the 4K Blu-ray of the same film.</li>\n\
 <li>Which fields exist, and their allowed values, depend on the category. <a href=\"/api/v1/categories\">GET /categories</a> lists them, so apps can build forms from it.</li>\n\
 <li>Lists come in pages. Pass <code>next_cursor</code> back as <code>cursor</code> until it is <code>null</code>.</li>\n\
 <li>Reads return an <code>ETag</code>. Send it back as <code>If-Match</code> when you change something. If someone else changed it first you get <code>412</code> and nothing is overwritten.</li>\n\
