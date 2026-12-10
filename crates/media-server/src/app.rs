@@ -46,11 +46,10 @@ impl App {
             &config.autofill_model,
             config.autofill_book_lookup,
         )?;
-        let cover_lookup: Option<Arc<dyn CoverLookup>> = config.cover_lookup.then(|| {
-            Arc::new(media_core::cover_lookup::OnlineCovers::new(
-                config.tmdb_token.clone(),
-            )) as Arc<dyn CoverLookup>
-        });
+        let cover_lookup = config
+            .cover_lookup
+            .then(|| media_core::cover_lookup::online(config.tmdb_token.clone()))
+            .flatten();
         Ok(Self {
             store,
             settings,

@@ -60,6 +60,7 @@ pub fn single_season(work: &Work) -> Option<i64> {
     seasons.all(|s| s == Some(first)).then_some(first)
 }
 
+#[cfg(feature = "net")]
 /// Whether TMDB should be searched for a TV show first.
 fn looks_like_tv(work: &Work) -> bool {
     matches!(
@@ -87,9 +88,11 @@ pub fn first_cover_id(body: &Value) -> Option<i64> {
         .find_map(|d| d.get("cover_i").and_then(Value::as_i64))
 }
 
+#[cfg(feature = "net")]
 /// Smallest real cover. Open Library answers some misses with a 1×1 image.
 const MIN_COVER_BYTES: usize = 1000;
 
+#[cfg(feature = "net")]
 fn image(data: Vec<u8>, source: &'static str) -> Option<FoundCover> {
     if data.len() < MIN_COVER_BYTES {
         return None;
@@ -296,6 +299,19 @@ impl CoverLookup for OnlineCovers {
     }
 }
 
+/// The online lookup, or `None` when built without network support.
+pub fn online(tmdb_token: Option<String>) -> Option<std::sync::Arc<dyn CoverLookup>> {
+    #[cfg(feature = "net")]
+    {
+        Some(std::sync::Arc::new(OnlineCovers::new(tmdb_token)))
+    }
+    #[cfg(not(feature = "net"))]
+    {
+        let _ = tmdb_token;
+        None
+    }
+}
+
 /// Finds a cover and saves it as pending. `Ok(None)` when nothing was
 /// found or the title already has a cover.
 pub fn propose_cover(
@@ -382,6 +398,7 @@ mod tests {
         assert_eq!(first_cover_id(&ol), Some(8231856));
     }
 
+    #[cfg(feature = "net")]
     #[test]
     fn tiny_images_are_not_covers() {
         let mut png = b"\x89PNG\r\n\x1a\n".to_vec();

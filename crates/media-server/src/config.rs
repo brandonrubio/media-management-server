@@ -274,16 +274,28 @@ mod tests {
         assert_eq!(c.autofill, "none");
         assert_eq!(c.autofill_model, "claude-sonnet-5-5");
         assert!(c.autofill_book_lookup);
-        let c = config(&[
-            ("MEDIA_AUTOFILL", "anthropic"),
-            ("MEDIA_AUTOFILL_TOKEN_FILE", "/run/secrets/pw"),
-            ("MEDIA_AUTOFILL_MODEL", "claude-opus-5-5"),
-            ("MEDIA_AUTOFILL_BOOK_LOOKUP", "none"),
-        ])
-        .unwrap();
-        assert_eq!(c.autofill_token.as_deref(), Some("s3cret"));
-        assert_eq!(c.autofill_model, "claude-opus-5-5");
-        assert!(!c.autofill_book_lookup);
+        // Without the `net` feature, network backends are refused.
+        #[cfg(not(feature = "net"))]
+        assert!(
+            config(&[
+                ("MEDIA_AUTOFILL", "anthropic"),
+                ("MEDIA_AUTOFILL_TOKEN_FILE", "/run/secrets/pw"),
+            ])
+            .is_err()
+        );
+        #[cfg(feature = "net")]
+        {
+            let c = config(&[
+                ("MEDIA_AUTOFILL", "anthropic"),
+                ("MEDIA_AUTOFILL_TOKEN_FILE", "/run/secrets/pw"),
+                ("MEDIA_AUTOFILL_MODEL", "claude-opus-5-5"),
+                ("MEDIA_AUTOFILL_BOOK_LOOKUP", "none"),
+            ])
+            .unwrap();
+            assert_eq!(c.autofill_token.as_deref(), Some("s3cret"));
+            assert_eq!(c.autofill_model, "claude-opus-5-5");
+            assert!(!c.autofill_book_lookup);
+        }
         // The API key is required.
         assert!(config(&[("MEDIA_AUTOFILL", "anthropic")]).is_err());
         assert!(config(&[("MEDIA_AUTOFILL", "magic")]).is_err());
