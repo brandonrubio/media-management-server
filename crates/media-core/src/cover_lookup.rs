@@ -10,6 +10,10 @@
 //! accepts or rejects it, like a generated cover. Artwork found this way is
 //! for a private catalogue; it belongs to its publisher.
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use serde_json::Value;
 
 use crate::isbn;
@@ -17,7 +21,7 @@ use crate::model::{Category, Work};
 use crate::photos::ImageKind;
 
 /// A cover image found online.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct FoundCover {
     pub data: Vec<u8>,
     pub kind: ImageKind,
@@ -155,6 +159,9 @@ impl OnlineCovers {
     }
 
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Option<Vec<u8>>, String> {
+        if url.starts_with(&self.open_library) || url.starts_with(&self.open_library_covers) {
+            OPEN_LIBRARY.wait();
+        }
         let response = self.http.send("GET", url, headers, None)?;
         match response.status {
             200 => Ok(Some(response.body)),
@@ -299,11 +306,17 @@ impl CoverLookup for OnlineCovers {
     }
 }
 
-/// The online lookup, or `None` when built without network support.
+/// The online lookup, remembered for a day, or `None` when built without
+/// network support. Build it once and share it, so the memory and the
+/// request pace are shared.
 pub fn online(tmdb_token: Option<String>) -> Option<std::sync::Arc<dyn CoverLookup>> {
     #[cfg(feature = "net")]
     {
-        Some(std::sync::Arc::new(OnlineCovers::new(tmdb_token)))
+        Some(std::sync::Arc::new(Remembered::new(
+            OnlineCovers::new(tmdb_token),
+            REMEMBER_FOR,
+            1000,
+        )))
     }
     #[cfg(not(feature = "net"))]
     {
@@ -312,21 +325,42 @@ pub fn online(tmdb_token: Option<String>) -> Option<std::sync::Arc<dyn CoverLook
     }
 }
 
-/// Finds a cover and saves it as pending. `Ok(None)` when nothing was
-/// found or the title already has a cover.
+/// What [`propose_cover`] did.
+#[derive(Debug)]
+pub enum Proposed {
+    /// Saved as a pending cover.
+    Added(crate::model::Cover),
+    /// The same image is already one of the title's covers.
+    AlreadyHave,
+    /// Nothing was found, or the category is not covered.
+    NotFound,
+}
+
+/// Finds a cover and saves it as pending, unless the title already has
+/// that exact image.
 pub fn propose_cover(
     store: &mut dyn crate::store::Store,
     lookup: &dyn CoverLookup,
     work: &Work,
-) -> Result<Option<crate::model::Cover>, String> {
+) -> Result<Proposed, String> {
     use crate::model::{CoverSource, CoverStatus};
     use crate::store::{NewCover, NewImage};
     if !lookup.covers(work.category) {
-        return Ok(None);
+        return Ok(Proposed::NotFound);
     }
     let Some(found) = lookup.find(work)? else {
-        return Ok(None);
+        return Ok(Proposed::NotFound);
     };
+    for cover in &work.covers {
+        if cover.byte_size != found.data.len() as i64 {
+            continue;
+        }
+        if let Ok(Some((_, data))) = store.cover_data(cover.id)
+            && data == found.data
+        {
+            return Ok(Proposed::AlreadyHave);
+        }
+    }
     store
         .add_cover(
             work.id,
@@ -338,9 +372,115 @@ pub fn propose_cover(
                 status: CoverStatus::Pending,
             },
         )
-        .map(Some)
+        .map(Proposed::Added)
         .map_err(|e| e.to_string())
 }
+
+/// What a lookup depends on. Two titles with the same key get the same
+/// answer, and changing the title, year, author, ISBN or season changes it.
+pub fn lookup_key(work: &Work) -> String {
+    format!(
+        "{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}",
+        work.category.key(),
+        work.title.trim().to_lowercase(),
+        work.year,
+        work.creators.first().map(|c| c.trim().to_lowercase()),
+        isbns(work),
+        single_season(work),
+        work.external_ids.get("tmdb"),
+    )
+}
+
+/// Remembers lookups, found or not, so the same title is not looked up
+/// again for a while. Failures are not remembered. Kept in memory: a
+/// restart forgets.
+pub struct Remembered<L> {
+    inner: L,
+    keep_for: Duration,
+    max_entries: usize,
+    seen: Mutex<HashMap<String, (Instant, Option<FoundCover>)>>,
+}
+
+/// How long a lookup is remembered.
+pub const REMEMBER_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+
+impl<L: CoverLookup> Remembered<L> {
+    pub fn new(inner: L, keep_for: Duration, max_entries: usize) -> Self {
+        Self {
+            inner,
+            keep_for,
+            max_entries: max_entries.max(1),
+            seen: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+impl<L: CoverLookup> CoverLookup for Remembered<L> {
+    fn covers(&self, category: Category) -> bool {
+        self.inner.covers(category)
+    }
+
+    fn find(&self, work: &Work) -> Result<Option<FoundCover>, String> {
+        let key = lookup_key(work);
+        {
+            let seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((at, found)) = seen.get(&key)
+                && at.elapsed() < self.keep_for
+            {
+                return Ok(found.clone());
+            }
+        }
+        // Not holding the lock while the network is in use.
+        let found = self.inner.find(work)?;
+        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        seen.retain(|_, (at, _)| at.elapsed() < self.keep_for);
+        while seen.len() >= self.max_entries {
+            let Some(oldest) = seen
+                .iter()
+                .min_by_key(|(_, (at, _))| *at)
+                .map(|(k, _)| k.clone())
+            else {
+                break;
+            };
+            seen.remove(&oldest);
+        }
+        seen.insert(key, (Instant::now(), found.clone()));
+        Ok(found)
+    }
+}
+
+/// Spaces out requests to one service, across all threads.
+pub struct Pace {
+    gap: Duration,
+    next: Mutex<Option<Instant>>,
+}
+
+impl Pace {
+    pub const fn new(gap: Duration) -> Self {
+        Self {
+            gap,
+            next: Mutex::new(None),
+        }
+    }
+
+    /// Waits until this caller's turn.
+    pub fn wait(&self) {
+        let now = Instant::now();
+        let start = {
+            let mut next = self.next.lock().unwrap_or_else(|e| e.into_inner());
+            let start = next.map_or(now, |n| n.max(now));
+            *next = Some(start + self.gap);
+            start
+        };
+        if start > now {
+            std::thread::sleep(start - now);
+        }
+    }
+}
+
+/// At most one request a second to Open Library, from the whole server.
+/// Its cover service allows about 100 lookups by ISBN per 5 minutes.
+pub static OPEN_LIBRARY: Pace = Pace::new(Duration::from_secs(1));
 
 #[cfg(test)]
 mod tests {
@@ -387,6 +527,95 @@ mod tests {
         );
         assert_eq!(single_season(&work(Category::FilmTv, json!([all]))), None);
         assert_eq!(single_season(&work(Category::FilmTv, json!([]))), None);
+    }
+
+    /// Counts lookups; finds a cover for titles starting with "Found".
+    struct Counting(std::sync::atomic::AtomicUsize, bool);
+
+    impl CoverLookup for Counting {
+        fn covers(&self, _: Category) -> bool {
+            true
+        }
+        fn find(&self, work: &Work) -> Result<Option<FoundCover>, String> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if self.1 {
+                return Err("offline".into());
+            }
+            Ok(work.title.starts_with("Found").then(|| FoundCover {
+                data: vec![1, 2, 3],
+                kind: ImageKind::Png,
+                source: "test",
+            }))
+        }
+    }
+
+    fn titled(title: &str) -> Work {
+        let mut w = work(Category::Book, json!([]));
+        w.title = title.into();
+        w
+    }
+
+    fn calls(r: &Remembered<Counting>) -> usize {
+        r.inner.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    #[test]
+    fn lookups_are_remembered() {
+        let r = Remembered::new(Counting(Default::default(), false), REMEMBER_FOR, 10);
+        // Found and not found are both remembered.
+        assert!(r.find(&titled("Found it")).unwrap().is_some());
+        assert!(r.find(&titled("Found it")).unwrap().is_some());
+        assert!(r.find(&titled("Nothing")).unwrap().is_none());
+        assert!(r.find(&titled("Nothing")).unwrap().is_none());
+        assert_eq!(calls(&r), 2);
+        // Another title with the same details shares the answer.
+        let mut same = titled("  found IT ");
+        same.id = 99;
+        assert!(r.find(&same).unwrap().is_some());
+        assert_eq!(calls(&r), 2);
+        // Changing what the lookup uses looks again.
+        let mut changed = titled("Nothing");
+        changed.year = Some(1999);
+        r.find(&changed).unwrap();
+        assert_eq!(calls(&r), 3);
+    }
+
+    #[test]
+    fn remembered_lookups_expire_and_failures_are_not_kept() {
+        let r = Remembered::new(Counting(Default::default(), false), Duration::ZERO, 10);
+        r.find(&titled("Nothing")).unwrap();
+        r.find(&titled("Nothing")).unwrap();
+        assert_eq!(calls(&r), 2);
+
+        let r = Remembered::new(Counting(Default::default(), true), REMEMBER_FOR, 10);
+        assert!(r.find(&titled("Nothing")).is_err());
+        assert!(r.find(&titled("Nothing")).is_err());
+        assert_eq!(calls(&r), 2);
+    }
+
+    #[test]
+    fn remembered_lookups_are_capped() {
+        let r = Remembered::new(Counting(Default::default(), false), REMEMBER_FOR, 2);
+        for t in ["A", "B", "C"] {
+            r.find(&titled(t)).unwrap();
+        }
+        assert_eq!(r.seen.lock().unwrap().len(), 2);
+        // "A" was the oldest, so it was dropped and is looked up again.
+        r.find(&titled("C")).unwrap();
+        assert_eq!(calls(&r), 3);
+        r.find(&titled("A")).unwrap();
+        assert_eq!(calls(&r), 4);
+    }
+
+    #[test]
+    fn pace_spaces_out_requests() {
+        let pace = Pace::new(Duration::from_millis(40));
+        let start = Instant::now();
+        for _ in 0..3 {
+            pace.wait();
+        }
+        // The first goes at once; the next two wait their turn.
+        assert!(start.elapsed() >= Duration::from_millis(80));
     }
 
     #[test]

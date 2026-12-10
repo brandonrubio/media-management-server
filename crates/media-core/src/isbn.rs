@@ -206,6 +206,7 @@ impl BookLookup for OpenLibrary {
             "{}/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data",
             self.base
         );
+        crate::cover_lookup::OPEN_LIBRARY.wait();
         let response = self
             .http
             .send("GET", &url, &[("Accept", "application/json")], None)

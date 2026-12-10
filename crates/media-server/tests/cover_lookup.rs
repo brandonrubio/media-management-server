@@ -113,15 +113,30 @@ fn find_button_on_the_title_page() {
             .contains("notice=cover-not-found")
     );
 
-    // Asking again adds another pending cover, even with one waiting.
+    // Asking again finds the same image, so nothing is added.
     let (book, _) = add(&mut s, "book", "Emma", "paperback");
+    let notice = |r: &media_server::http::Response| r.header("location").unwrap().to_owned();
     let r = s.post(&format!("/works/{book}/covers/find"), &[]);
-    assert!(
-        r.header("location")
-            .unwrap()
-            .contains("notice=cover-found-again")
+    assert!(notice(&r).contains("notice=cover-already-have"));
+    assert_eq!(s.app.store.get_work(book).unwrap().unwrap().covers.len(), 1);
+    let page = text(&s.get(&format!("/works/{book}?notice=cover-already-have")));
+    assert!(page.contains("already one of this title"));
+
+    // A rejected cover counts too: it is not offered again.
+    let cover = s.app.store.get_work(book).unwrap().unwrap().covers[0].id;
+    s.post(
+        &format!("/covers/{cover}/status"),
+        &[("status", "rejected")],
     );
-    assert_eq!(s.app.store.get_work(book).unwrap().unwrap().covers.len(), 2);
+    let r = s.post(&format!("/works/{book}/covers/find"), &[]);
+    assert!(notice(&r).contains("notice=cover-already-have"));
+
+    // Once the cover is deleted, it can be found again.
+    let (other, _) = add(&mut s, "book", "Persuasion", "paperback");
+    let cover = s.app.store.get_work(other).unwrap().unwrap().covers[0].id;
+    s.post(&format!("/covers/{cover}/delete"), &[]);
+    let r = s.post(&format!("/works/{other}/covers/find"), &[]);
+    assert!(notice(&r).contains("notice=cover-found-again"));
 
     // Turned off: the button is gone and the route is not there.
     s.app.cover_lookup = None;

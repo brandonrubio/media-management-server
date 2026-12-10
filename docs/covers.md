@@ -39,6 +39,20 @@ Settings:
 Get a TMDB key by making a free account, then **Settings → API**. Either the
 short "API key" or the long "API read access token" works.
 
+To be kind to these free services:
+
+- A found image is saved in your database, so viewing covers never calls
+  them again.
+- Each lookup is remembered for a day, found or not, so asking again for the
+  same title does not call them. Changing the title, year, author, ISBN or
+  season looks again. A restart forgets.
+- An image that is already one of the title's covers, even a rejected one, is
+  not added again.
+- The server sends at most one request a second to Open Library, for covers
+  and for autofill's book lookups together.
+- Lookups run only when you add a title in the web form or press **Find a
+  cover online**; imports, the API and integration syncs never start them.
+
 What leaves your server: the title, year, first author and ISBN go to Open
 Library, and the title, year and TMDB id go to TMDB. Photos never do.
 

@@ -184,8 +184,11 @@ fn front_photo_cover_and_online_cover_together() {
             &self,
             _: &media_core::model::Work,
         ) -> Result<Option<media_core::cover_lookup::FoundCover>, String> {
+            // A different image from the front photo.
+            let mut data = PNG.to_vec();
+            data.extend_from_slice(b"online");
             Ok(Some(media_core::cover_lookup::FoundCover {
-                data: PNG.to_vec(),
+                data,
                 kind: media_core::photos::ImageKind::Png,
                 source: "Open Library",
             }))

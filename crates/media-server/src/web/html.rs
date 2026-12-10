@@ -92,6 +92,9 @@ impl Notice {
             "cover-found-again" => {
                 Self::Success("A cover was found online. Review it under “Cover image”.")
             }
+            "cover-already-have" => {
+                Self::Success("The cover found online is already one of this title's covers.")
+            }
             "cover-not-found" => Self::Error("No cover was found online for this title."),
             "cover-lookup-failed" => {
                 Self::Error("Could not look for a cover online. Try again later.")

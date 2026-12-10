@@ -46,10 +46,7 @@ impl App {
             &config.autofill_model,
             config.autofill_book_lookup,
         )?;
-        let cover_lookup = config
-            .cover_lookup
-            .then(|| media_core::cover_lookup::online(config.tmdb_token.clone()))
-            .flatten();
+        let cover_lookup = cover_lookup(&config);
         Ok(Self {
             store,
             settings,
@@ -77,6 +74,15 @@ impl App {
             cover_lookup: None,
         }
     }
+}
+
+/// The online cover lookup the config asks for. Build it once and give it
+/// to every worker, so they share its memory and request pace.
+pub fn cover_lookup(config: &Config) -> Option<Arc<dyn CoverLookup>> {
+    config
+        .cover_lookup
+        .then(|| media_core::cover_lookup::online(config.tmdb_token.clone()))
+        .flatten()
 }
 
 /// What the caller may do.

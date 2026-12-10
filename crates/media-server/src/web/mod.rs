@@ -7,6 +7,7 @@ pub mod settings_pages;
 
 use media_core::archive;
 use media_core::autofill::{ScanPhoto, Side, Suggestion};
+use media_core::cover_lookup::Proposed;
 use media_core::model::{
     Category, CoverSource, CoverStatus, Draft, FieldError, FieldKind, FieldSpec, Work,
     validate_copy, validate_work,
@@ -360,7 +361,7 @@ fn propose_cover(app: &mut App, work_id: i64) -> Result<bool, String> {
     };
     let work = load_work(app, work_id).map_err(|_| "title not found".to_owned())?;
     media_core::cover_lookup::propose_cover(app.store.as_mut(), lookup.as_ref(), &work)
-        .map(|c| c.is_some())
+        .map(|p| matches!(p, Proposed::Added(_)))
         .inspect_err(|e| eprintln!("cover lookup for title {work_id}: {e}"))
 }
 
@@ -371,8 +372,9 @@ fn find_cover_online(app: &mut App, work_id: i64) -> AppResult<Response> {
     };
     let key =
         match media_core::cover_lookup::propose_cover(app.store.as_mut(), lookup.as_ref(), &work) {
-            Ok(Some(_)) => "cover-found-again",
-            Ok(None) => "cover-not-found",
+            Ok(Proposed::Added(_)) => "cover-found-again",
+            Ok(Proposed::AlreadyHave) => "cover-already-have",
+            Ok(Proposed::NotFound) => "cover-not-found",
             Err(e) => {
                 eprintln!("cover lookup for title {work_id}: {e}");
                 "cover-lookup-failed"
