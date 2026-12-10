@@ -78,10 +78,6 @@ pub struct WorkQuery {
     pub storefront: Option<String>,
     pub genre: Option<String>,
     pub ownership: Option<Ownership>,
-    /// Only titles with a copy that has SDH subtitles or captions.
-    pub captions: bool,
-    /// Only titles with a copy that has audio description.
-    pub audio_description: bool,
     /// `None` picks relevance when searching and title otherwise.
     pub sort: Option<Sort>,
 }
@@ -95,8 +91,6 @@ impl WorkQuery {
             || self.storefront.is_some()
             || self.genre.is_some()
             || self.ownership.is_some()
-            || self.captions
-            || self.audio_description
     }
 
     pub fn effective_sort(&self) -> Sort {
@@ -121,9 +115,7 @@ impl WorkQuery {
         let copy_filtered = self.format.is_some()
             || self.platform.is_some()
             || self.storefront.is_some()
-            || self.ownership.is_some()
-            || self.captions
-            || self.audio_description;
+            || self.ownership.is_some();
         if !copy_filtered {
             return true;
         }
@@ -142,8 +134,6 @@ impl WorkQuery {
                 && self
                     .ownership
                     .is_none_or(|o| (o == Ownership::Digital) == copy.format.is_digital())
-                && (!self.captions || copy.flag("sdh_subtitles"))
-                && (!self.audio_description || copy.flag("audio_description"))
         })
     }
 }
@@ -330,7 +320,6 @@ mod tests {
                     identifier: None,
                     condition: None,
                     location: None,
-                    acquired_on: None,
                     notes: None,
                     details: Map::new(),
                     photos: Vec::new(),

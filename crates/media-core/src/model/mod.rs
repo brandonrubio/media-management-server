@@ -80,8 +80,6 @@ pub struct Copy {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub acquired_on: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
     /// Category-specific fields (see [`Category::copy_fields`]).
     #[serde(default)]
@@ -209,7 +207,6 @@ pub struct CopyInput {
     pub identifier: Option<String>,
     pub condition: Option<String>,
     pub location: Option<String>,
-    pub acquired_on: Option<String>,
     pub notes: Option<String>,
     pub details: Map<String, Value>,
 }
@@ -287,7 +284,7 @@ impl Work {
             (self.genres.join(" "), 0.6),
             (self.category.plural().to_owned(), 0.5),
         ];
-        for key in ["series", "cast", "artists", "publisher", "studio"] {
+        for key in ["cast", "artists", "publisher", "studio"] {
             if let Some(value) = self.details.get(key) {
                 texts.push((plain_text(value), 0.6));
             }
@@ -327,7 +324,6 @@ impl Copy {
             "identifier" => text(&self.identifier),
             "condition" => text(&self.condition),
             "location" => text(&self.location),
-            "acquired_on" => text(&self.acquired_on),
             "notes" => text(&self.notes),
             other => self.details.get(other).cloned(),
         }
@@ -348,13 +344,6 @@ impl Copy {
             out.push_str(&format!(" ({})", storefront_label(category, store)));
         }
         out
-    }
-
-    pub fn flag(&self, key: &str) -> bool {
-        self.details
-            .get(key)
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
     }
 }
 
@@ -383,7 +372,6 @@ impl From<&Copy> for CopyInput {
             identifier: copy.identifier.clone(),
             condition: copy.condition.clone(),
             location: copy.location.clone(),
-            acquired_on: copy.acquired_on.clone(),
             notes: copy.notes.clone(),
             details: copy.details.clone(),
         }
@@ -422,7 +410,6 @@ impl CopyInput {
         put_text(&mut map, "identifier", self.identifier.as_ref());
         put_text(&mut map, "condition", self.condition.as_ref());
         put_text(&mut map, "location", self.location.as_ref());
-        put_text(&mut map, "acquired_on", self.acquired_on.as_ref());
         put_text(&mut map, "notes", self.notes.as_ref());
         map
     }

@@ -449,10 +449,7 @@ mod tests {
                     ],
                 ),
                 &[
-                    copy_input(
-                        Category::FilmTv,
-                        &[("format", "blu_ray"), ("sdh_subtitles", "yes")],
-                    ),
+                    copy_input(Category::FilmTv, &[("format", "blu_ray"), ("discs", "2")]),
                     copy_input(
                         Category::FilmTv,
                         &[("format", "digital_video"), ("storefront", "apple_tv")],

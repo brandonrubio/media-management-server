@@ -23,8 +23,7 @@ no time limits, no motion). The running app has a statement at `/accessibility`.
   scripts. **MCP:** lets people work with the inventory through an AI assistant
   in plain language.
 - **Content:** photos have editable descriptions (a sensible default
-  otherwise). Film and TV copies record SDH subtitles and audio description,
-  and both are filters, so deaf and blind people can find media they can use.
+  otherwise).
   Nothing in the app uses sound or video.
 
 ## Automated tests (`tests/a11y`)

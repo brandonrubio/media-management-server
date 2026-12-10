@@ -39,14 +39,6 @@ fn query_params(route: &Route) -> Vec<Value> {
             q("storefront", "Digital store key, e.g. steam, kindle"),
             q("genre", "A genre"),
             q("ownership", "physical or digital"),
-            q(
-                "captions",
-                "Any value: only titles with an SDH or captioned copy",
-            ),
-            q(
-                "audio_description",
-                "Any value: only titles with an audio-described copy",
-            ),
             q("sort", "relevance, title, newest or year"),
             q("limit", "Page size, 1 to 500 (default 100)"),
             q("cursor", "next_cursor from the previous page"),
@@ -260,7 +252,6 @@ pub fn openapi() -> Value {
                         "identifier": { "type": ["string", "null"] },
                         "condition": { "type": ["string", "null"] },
                         "location": { "type": ["string", "null"] },
-                        "acquired_on": { "type": ["string", "null"], "format": "date" },
                         "notes": { "type": ["string", "null"] },
                     },
                     "required": ["format"],
@@ -379,7 +370,7 @@ The machine-readable description is at <a href=\"/api/v1/openapi.json\">/api/v1/
 <h2 id=\"example-heading\">Example: add a film on DVD and 4K Blu-ray</h2>\n\
 <pre><code>curl -X POST -H \"Authorization: Bearer $MEDIA_TOKEN\" -H \"Content-Type: application/json\" \\\n\
   -d '{\"category\": \"film_tv\", \"title\": \"Blade Runner\", \"year\": 1982,\n\
-       \"copies\": [{\"format\": \"dvd\"}, {\"format\": \"uhd_blu_ray\", \"sdh_subtitles\": true}]}' \\\n\
+       \"copies\": [{\"format\": \"dvd\"}, {\"format\": \"uhd_blu_ray\", \"discs\": 2}]}' \\\n\
   https://your-server/api/v1/works</code></pre>\n\
 <h2 id=\"endpoints-heading\">Endpoints</h2>\n",
     );

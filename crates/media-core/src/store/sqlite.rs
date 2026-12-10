@@ -335,8 +335,8 @@ impl SqliteStore {
     fn insert_copy(conn: &Connection, work_id: i64, copy: &CopyInput) -> Result<i64> {
         conn.prepare_cached(
             "INSERT INTO copies (work_id, format, platform, storefront, edition, identifier, \
-             condition, location, acquired_on, notes, details) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+             condition, location, notes, details) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         )?
         .execute(params![
             work_id,
@@ -347,7 +347,6 @@ impl SqliteStore {
             copy.identifier,
             copy.condition,
             copy.location,
-            copy.acquired_on,
             copy.notes,
             json(&copy.details),
         ])?;
@@ -501,7 +500,7 @@ fn work_from_row(row: &Row<'_>) -> rusqlite::Result<Work> {
 }
 
 const COPY_COLUMNS: &str = "id, work_id, format, platform, storefront, edition, identifier, condition, \
-     location, acquired_on, notes, details, version, created_at, updated_at";
+     location, notes, details, version, created_at, updated_at";
 
 fn copy_from_row(row: &Row<'_>) -> rusqlite::Result<Copy> {
     let format: String = row.get(2)?;
@@ -515,13 +514,12 @@ fn copy_from_row(row: &Row<'_>) -> rusqlite::Result<Copy> {
         identifier: row.get(6)?,
         condition: row.get(7)?,
         location: row.get(8)?,
-        acquired_on: row.get(9)?,
-        notes: row.get(10)?,
-        details: parse_json(&row.get::<_, String>(11)?),
+        notes: row.get(9)?,
+        details: parse_json(&row.get::<_, String>(10)?),
         photos: Vec::new(),
-        version: row.get(12)?,
-        created_at: row.get(13)?,
-        updated_at: row.get(14)?,
+        version: row.get(11)?,
+        created_at: row.get(12)?,
+        updated_at: row.get(13)?,
     })
 }
 
@@ -710,9 +708,9 @@ impl Store for SqliteStore {
             .conn
             .prepare_cached(&format!(
                 "UPDATE copies SET format = ?2, platform = ?3, storefront = ?4, edition = ?5, \
-                 identifier = ?6, condition = ?7, location = ?8, acquired_on = ?9, notes = ?10, \
-                 details = ?11, version = version + 1, updated_at = {NOW} \
-                 WHERE id = ?1 AND (?12 IS NULL OR version = ?12)"
+                 identifier = ?6, condition = ?7, location = ?8, notes = ?9, \
+                 details = ?10, version = version + 1, updated_at = {NOW} \
+                 WHERE id = ?1 AND (?11 IS NULL OR version = ?11)"
             ))?
             .execute(params![
                 id,
@@ -723,7 +721,6 @@ impl Store for SqliteStore {
                 copy.identifier,
                 copy.condition,
                 copy.location,
-                copy.acquired_on,
                 copy.notes,
                 json(&copy.details),
                 if_version,
@@ -1139,13 +1136,13 @@ pub(crate) mod tests {
                     copy_input(Category::FilmTv, &[("format", "dvd")]),
                     copy_input(
                         Category::FilmTv,
-                        &[("format", "uhd_blu_ray"), ("hdr", "on")],
+                        &[("format", "uhd_blu_ray"), ("discs", "2")],
                     ),
                 ],
             )
             .unwrap();
         assert_eq!(work.formats(), [Format::Dvd, Format::UhdBluRay]);
-        assert!(work.copies[1].flag("hdr"));
+        assert_eq!(work.copies[1].value("discs"), Some(2.into()));
 
         // Optimistic concurrency.
         let v = work.version;

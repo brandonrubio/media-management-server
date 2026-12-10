@@ -38,21 +38,14 @@ pub struct CoverHints {
     pub year: Option<i64>,
     pub category: Category,
     pub format: Format,
-    /// Series, publisher, studio and similar, when known.
+    /// Series number, publisher, studio and similar, when known.
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 impl CoverHints {
     pub fn for_work(work: &Work, format: Format) -> Self {
         let mut extra = serde_json::Map::new();
-        for key in [
-            "series",
-            "series_number",
-            "volume",
-            "publisher",
-            "studio",
-            "season",
-        ] {
+        for key in ["series_number", "publisher", "studio", "season"] {
             if let Some(v) = work.details.get(key) {
                 extra.insert(key.to_owned(), v.clone());
             }

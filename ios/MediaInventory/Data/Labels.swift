@@ -105,7 +105,6 @@ enum Forms {
         case "identifier": text = copy.identifier
         case "condition": text = copy.condition
         case "location": text = copy.location
-        case "acquired_on": text = copy.acquiredOn
         case "notes": text = copy.notes
         default: return copy.details[key]
         }

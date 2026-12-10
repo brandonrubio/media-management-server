@@ -25,7 +25,7 @@ Finding things
 
   Filters: --category film_tv|book|graphic_novel|video_game|other
            --format F  --platform P  --storefront S  --genre G
-           --ownership physical|digital  --captions  --audio-description
+           --ownership physical|digital
            --sort relevance|title|newest|year  --limit N
 
 Changing things
@@ -91,8 +91,6 @@ const FLAGS: &[&str] = &[
     "--replace",
     "--merge",
     "--csv",
-    "--captions",
-    "--audio-description",
     "--import",
     "--help",
     "-h",
@@ -603,8 +601,6 @@ fn query(args: &Args, text: String) -> Result<WorkQuery, Failure> {
                 Ownership::from_key(o).ok_or_else(|| usage("--ownership is physical or digital"))
             })
             .transpose()?,
-        captions: args.flag("--captions"),
-        audio_description: args.flag("--audio-description"),
         sort: args
             .value("--sort")
             .map(|s| {

@@ -35,7 +35,6 @@ data class Copy(
     val identifier: String? = null,
     val condition: String? = null,
     val location: String? = null,
-    val acquired_on: String? = null,
     val notes: String? = null,
     val details: JsonObject = JsonObject(emptyMap()),
     val photos: List<Photo> = emptyList(),

@@ -61,8 +61,6 @@ fn tools() -> Vec<Tool> {
                     "storefront": { "type": "string", "description": "Digital store key, e.g. steam, kindle" },
                     "genre": { "type": "string" },
                     "ownership": { "type": "string", "enum": ["physical", "digital"] },
-                    "captions": { "type": "boolean", "description": "Only titles with a copy that has SDH subtitles or captions" },
-                    "audio_description": { "type": "boolean", "description": "Only titles with an audio-described copy" },
                     "sort": { "type": "string", "enum": ["relevance", "title", "newest", "year"] },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 500, "default": 25 }
                 }),
@@ -690,7 +688,6 @@ fn opt_category(args: &Map<String, Value>) -> Result<Option<Category>, CallError
 }
 
 fn work_query(args: &Map<String, Value>) -> Result<WorkQuery, CallError> {
-    let flag = |key: &str| args.get(key).and_then(Value::as_bool).unwrap_or(false);
     Ok(WorkQuery {
         text: opt_string(args, "query")?.unwrap_or_default(),
         category: opt_category(args)?,
@@ -710,8 +707,6 @@ fn work_query(args: &Map<String, Value>) -> Result<WorkQuery, CallError> {
                     .ok_or_else(|| CallError::Params("ownership is physical or digital".into()))
             })
             .transpose()?,
-        captions: flag("captions"),
-        audio_description: flag("audio_description"),
         sort: opt_string(args, "sort")?
             .map(|s| {
                 Sort::from_key(&s).ok_or_else(|| {

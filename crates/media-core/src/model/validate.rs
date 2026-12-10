@@ -38,7 +38,6 @@ const MAX_LIST_ITEM_CHARS: usize = 200;
 
 /// Keys that may appear in API input but are not schema fields.
 const IGNORED_KEYS: &[&str] = &[
-    "acquired_on",
     "id",
     "work_id",
     "category",
@@ -127,7 +126,6 @@ pub fn validate_copy(
             identifier: take_text(&mut clean, "identifier"),
             condition: take_text(&mut clean, "condition"),
             location: take_text(&mut clean, "location"),
-            acquired_on: take_text(&mut clean, "acquired_on"),
             notes: take_text(&mut clean, "notes"),
             details: clean,
         }),
@@ -491,7 +489,6 @@ mod tests {
 
         let disc = draft(&[
             ("format", "uhd-blu-ray".into()),
-            ("sdh_subtitles", true.into()),
             ("discs", 0.into()),
             ("storefront", "apple_tv".into()),
         ]);

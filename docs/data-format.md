@@ -36,8 +36,8 @@ Each line is one work, exactly as the API returns it:
  "details": {"kind": "film", "runtime_minutes": 117},
  "external_ids": {"imdb": "tt0083658"},
  "copies": [
-   {"id": 1, "work_id": 1, "format": "uhd_blu_ray", "edition": "Steelbook",
-    "details": {"sdh_subtitles": true, "hdr": true},
+   {"id": 1, "work_id": 1, "format": "uhd_blu_ray",
+    "details": {"discs": 2},
     "photos": [{"id": 3, "copy_id": 1, "content_type": "image/jpeg", "alt_text": "Front of the steelbook"}],
     "version": 1, "created_at": "…", "updated_at": "…"}
  ],

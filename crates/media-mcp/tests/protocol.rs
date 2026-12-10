@@ -128,7 +128,7 @@ fn create_search_update_and_delete() {
         json!({
             "category": "film_tv",
             "fields": { "title": "Blade Runner", "year": 1982 },
-            "copies": [{ "format": "dvd" }, { "format": "uhd_blu_ray", "audio_description": true }]
+            "copies": [{ "format": "dvd" }, { "format": "uhd_blu_ray", "discs": 2 }]
         }),
     );
     assert_eq!(r["isError"], false, "{r}");
@@ -138,7 +138,7 @@ fn create_search_update_and_delete() {
     let r = call(
         &mut s,
         "search_media",
-        json!({ "query": "blade runnr", "audio_description": true }),
+        json!({ "query": "blade runnr", "format": "uhd_blu_ray" }),
     );
     assert_eq!(r["structuredContent"]["total"], 1);
     assert!(

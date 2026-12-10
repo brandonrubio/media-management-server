@@ -139,6 +139,6 @@ fn help_and_categories() {
     assert!(cli.ok(&["help"]).contains("Exit codes"));
     assert!(cli.ok(&["help", "photo"]).contains("photo add"));
     let out = cli.ok(&["categories", "film_tv"]);
-    assert!(out.contains("sdh_subtitles: flag"), "{out}");
+    assert!(out.contains("discs: number"), "{out}");
     assert!(out.contains("uhd_blu_ray"));
 }

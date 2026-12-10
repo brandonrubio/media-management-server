@@ -78,19 +78,15 @@ fn add_film_with_two_formats_then_edit_and_delete() {
     // A second format of the same title.
     let r = s.post(
         &format!("/works/{id}/copies"),
-        &[
-            ("format", "uhd_blu_ray"),
-            ("sdh_subtitles", "on"),
-            ("audio_description", "on"),
-        ],
+        &[("format", "uhd_blu_ray"), ("discs", "2")],
     );
     assert_eq!(r.status, 303, "{}", text(&r));
     let work = s.app.store.get_work(id).unwrap().unwrap();
     assert_eq!(work.copies.len(), 2);
-    assert!(work.copies[1].flag("sdh_subtitles"));
+    assert_eq!(work.copies[1].value("discs"), Some(2.into()));
 
-    // Accessibility filters find it.
-    let r = s.get("/?category=film_tv&captions=yes&audio_description=yes");
+    // The format filter finds it.
+    let r = s.get("/?category=film_tv&format=uhd_blu_ray");
     assert!(text(&r).contains("Blade Runner"));
 
     // Typo-tolerant search.

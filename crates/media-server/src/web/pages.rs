@@ -11,8 +11,7 @@ use media_core::query::{Facets, Ownership, Sort, WorkQuery};
 use serde_json::Value;
 
 use super::html::{
-    Esc, Nav, Notice, checkbox, error_summary, layout, plural, schema_field, select, timestamp,
-    url, w,
+    Esc, Nav, Notice, error_summary, layout, plural, schema_field, select, timestamp, url, w,
 };
 
 // ---------------------------------------------------------------------------
@@ -56,12 +55,6 @@ pub fn query_string(q: &WorkQuery, page: usize) -> String {
     }
     if let Some(o) = q.ownership {
         add("ownership", o.key());
-    }
-    if q.captions {
-        add("captions", "1");
-    }
-    if q.audio_description {
-        add("audio_description", "1");
     }
     if let Some(s) = q.sort {
         add("sort", s.key());
@@ -131,8 +124,6 @@ pub fn index(page: &IndexPage<'_>) -> String {
         || q.storefront.is_some()
         || q.genre.is_some()
         || q.ownership.is_some()
-        || q.captions
-        || q.audio_description
         || q.sort.is_some();
     if open {
         out.push_str(" open");
@@ -217,26 +208,6 @@ pub fn index(page: &IndexPage<'_>) -> String {
             &opts(&genres),
             &[],
         );
-    }
-    if q.category.is_none_or(|c| c == Category::FilmTv) {
-        out.push_str("<fieldset class=\"field\">\n<legend>Accessibility features</legend>\n");
-        checkbox(
-            &mut out,
-            "captions",
-            "Has SDH subtitles or closed captions",
-            q.captions,
-            "",
-            &[],
-        );
-        checkbox(
-            &mut out,
-            "audio_description",
-            "Has audio description",
-            q.audio_description,
-            "",
-            &[],
-        );
-        out.push_str("</fieldset>\n");
     }
     out.push_str("</fieldset>\n");
     let sorts: Vec<(&str, &str)> = Sort::ALL.iter().map(|s| (s.key(), s.label())).collect();
@@ -1158,8 +1129,6 @@ pub fn query_from(params: &[(String, String)]) -> WorkQuery {
         storefront: get("storefront").map(str::to_owned),
         genre: get("genre").map(str::to_owned),
         ownership: get("ownership").and_then(Ownership::from_key),
-        captions: get("captions").is_some(),
-        audio_description: get("audio_description").is_some(),
         sort: get("sort").and_then(Sort::from_key),
     }
 }

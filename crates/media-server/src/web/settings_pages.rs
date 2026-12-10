@@ -396,7 +396,6 @@ screen magnifiers, voice control, switch devices or only a keyboard, and people 
 <li>Buttons and links are at least 44 by 44 pixels.</li>\n\
 <li>Nothing moves, flashes, plays sound or times out.</li>\n\
 <li>You can describe each photo for screen reader users. Photos without a description get a standard one.</li>\n\
-<li>For films and TV you can record whether a disc has subtitles for the deaf and hard of hearing (SDH), captions or audio description, and filter by them.</li>\n\
 <li>All your data is also available as a spreadsheet (CSV), through a documented <a href=\"/api\">API</a>, from a command line tool with plain text output, and through an MCP server for AI assistants.</li>\n\
 </ul>\n\
 <h2>How we test</h2>\n\

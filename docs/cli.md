@@ -37,11 +37,11 @@ media search blade runer
 ```
 
 ```bash
-media list --category film_tv --captions --audio-description
+media list --category film_tv --format uhd_blu_ray
 ```
 
 ```bash
-media add film_tv "Blade Runner" --year 1982 --creator "Ridley Scott" --format uhd_blu_ray --field sdh_subtitles=yes
+media add film_tv "Blade Runner" --year 1982 --creator "Ridley Scott" --format uhd_blu_ray --field discs=2
 ```
 
 ```bash
