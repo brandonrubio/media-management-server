@@ -71,6 +71,15 @@ impl Form {
             .map_or("", |(_, v)| v.as_str())
     }
 
+    /// Every value submitted for `name`, in order.
+    pub fn all(&self, name: &str) -> Vec<&str> {
+        self.fields
+            .iter()
+            .filter(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+            .collect()
+    }
+
     /// True if a field with this name was submitted (e.g. a ticked checkbox).
     pub fn has(&self, name: &str) -> bool {
         self.fields.iter().any(|(n, _)| n == name)

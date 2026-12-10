@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -21,6 +22,7 @@ import org.mediainventory.app.data.FieldSchema
 import org.mediainventory.app.data.Labels
 import org.mediainventory.app.data.Option
 import org.mediainventory.app.ui.fieldsToJson
+import org.mediainventory.app.ui.isFieldVisible
 import org.mediainventory.app.ui.formErrorKey
 
 /** Talks to a tiny local HTTP server, so no emulator or network is needed. */
@@ -127,6 +129,18 @@ class FormTest {
         assertEquals("work.title", formErrorKey(FieldError("title", "x"), addingCopy = false))
         assertEquals("copy.format", formErrorKey(FieldError("copies[0].format", "x"), addingCopy = false))
         assertEquals("copy.format", formErrorKey(FieldError("format", "x"), addingCopy = true))
+    }
+
+    @Test
+    fun dependentFieldsFollowTheirChoiceOrFlag() {
+        val season = field("season", "number").copy(depends_on = "contents", depends_values = listOf("season", "season_part"))
+        val seriesNumber = field("series_number", "text").copy(depends_on = "is_series")
+        val all = listOf(field("contents", "choice"), season, seriesNumber)
+        assertTrue(isFieldVisible(season, all, mapOf("contents" to "season_part")))
+        assertFalse(isFieldVisible(season, all, mapOf("contents" to "complete_series")))
+        assertFalse(isFieldVisible(season, all, emptyMap()))
+        assertTrue(isFieldVisible(seriesNumber, all, mapOf("is_series" to "true")))
+        assertFalse(isFieldVisible(seriesNumber, all, mapOf("is_series" to "false")))
     }
 
     @Test

@@ -472,4 +472,8 @@ pre {
   form:has(input[type="radio"][name$="format"][value="digital_game"]:checked) .conditional[data-formats~="digital_game"].conditional:not([data-flag-field]) { display: block; }
   form:has(input[type="radio"][name$="format"][value="other"]:checked) .conditional[data-formats~="other"].conditional:not([data-flag-field]) { display: block; }
   form:has(#is_series:checked) .conditional[data-flag-field="is_series"] { display: block; }
+  /* What a TV package holds decides which season fields are asked. */
+  form:has(select[name$="contents"] option[value="season"]:checked) .conditional[data-choice-values~="season"] { display: block; }
+  form:has(select[name$="contents"] option[value="seasons"]:checked) .conditional[data-choice-values~="seasons"] { display: block; }
+  form:has(select[name$="contents"] option[value="season_part"]:checked) .conditional[data-choice-values~="season_part"] { display: block; }
 }

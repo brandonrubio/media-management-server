@@ -30,6 +30,12 @@ listings and shell history.
 | `MEDIA_CORS_ORIGINS` | unset | Comma-separated web origins allowed to call the API from a browser |
 | `MEDIA_COVER_GENERATOR` | `none` | `none`, `passthrough` or an `https://` URL; see [covers](covers.md) |
 | `MEDIA_COVER_GENERATOR_TOKEN` / `_FILE` | unset | Token sent to the cover generator |
+| `MEDIA_AUTOFILL` | `none` | Fill in the add form from photos: `none`, `anthropic`, `demo` or an `https://` URL; see [autofill](autofill.md) |
+| `MEDIA_AUTOFILL_TOKEN` / `_FILE` | unset | Anthropic API key, or the token sent to your own autofill service |
+| `MEDIA_AUTOFILL_MODEL` | `claude-sonnet-5-5` | Claude model for `anthropic` |
+| `MEDIA_AUTOFILL_BOOK_LOOKUP` | `openlibrary` | `openlibrary` or `none`: look up books by ISBN |
+| `MEDIA_COVER_LOOKUP` | `online` | `online` or `none`: propose official cover art for new titles; see [covers](covers.md) |
+| `MEDIA_TMDB_TOKEN` / `_FILE` | unset | TMDB API key, for film and TV covers |
 | `MEDIA_MAX_UPLOAD_MB` | `64` | Largest request body (1–1024) |
 | `MEDIA_WORKERS` | `8` | Requests handled at the same time (1–256) |
 

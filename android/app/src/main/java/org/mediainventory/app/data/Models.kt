@@ -83,8 +83,12 @@ data class FieldSchema(
     val kind: FieldKind,
     /** "always", "physical", "storefront" or a list of format keys. */
     val applies_to: JsonElement? = null,
-    /** Only asked when this other flag field is ticked. */
+    /**
+     * Only asked when this other field is set: a ticked flag or, with
+     * [depends_values], a choice with one of those values.
+     */
     val depends_on: String? = null,
+    val depends_values: List<String>? = null,
 )
 
 /** The format keys a field is limited to, "physical", "storefront", or "always". */

@@ -266,13 +266,34 @@ impl Work {
         self.copies.iter().map(|c| c.photos.len()).sum()
     }
 
-    /// A short heading such as "Breaking Bad (season 2)".
+    /// The title as shown in headings.
     pub fn display_title(&self) -> String {
-        match self.details.get("season").and_then(Value::as_i64) {
-            Some(season) if self.category == Category::FilmTv => {
-                format!("{} (season {season})", self.title)
+        self.title.clone()
+    }
+
+    /// Moves a title-level TV season (from before seasons were recorded per
+    /// package) onto copies that do not say what they hold, and makes the
+    /// old "TV season" kind a TV series. Used when reading old exports.
+    pub fn move_season_to_copies(&mut self) {
+        if self.category != Category::FilmTv {
+            return;
+        }
+        if self.details.get("kind").and_then(Value::as_str) == Some("tv_season") {
+            self.details
+                .insert("kind".into(), Value::String("tv_series".into()));
+        }
+        let Some(season) = self.details.remove("season") else {
+            return;
+        };
+        let Some(season) = season.as_i64() else {
+            return;
+        };
+        for copy in &mut self.copies {
+            if !copy.details.contains_key("contents") {
+                copy.details
+                    .insert("contents".into(), Value::String("season".into()));
+                copy.details.insert("season".into(), Value::from(season));
             }
-            _ => self.title.clone(),
         }
     }
 
@@ -294,6 +315,9 @@ impl Work {
         }
         for copy in &self.copies {
             texts.push((copy.format.label().to_owned(), 0.6));
+            if let Some(contents) = copy.contents_label() {
+                texts.push((contents, 0.6));
+            }
             for (value, weight) in [
                 (&copy.platform, 0.8),
                 (&copy.identifier, 0.9),
@@ -343,7 +367,46 @@ impl Copy {
         if let Some(store) = &self.storefront {
             out.push_str(&format!(" ({})", storefront_label(category, store)));
         }
+        if let Some(contents) = self.contents_label() {
+            out.push_str(" · ");
+            out.push_str(&contents);
+        }
         out
+    }
+
+    /// What a TV package holds, e.g. "Season 1, part 2 of 2" or
+    /// "Seasons 1–3". `None` when not recorded.
+    pub fn contents_label(&self) -> Option<String> {
+        let number = |key: &str| self.details.get(key).and_then(Value::as_i64);
+        let contents = self.details.get("contents").and_then(Value::as_str)?;
+        Some(match contents {
+            "complete_series" => "Complete series".to_owned(),
+            "season" => match number("season") {
+                Some(n) => format!("Season {n}"),
+                None => "One season".to_owned(),
+            },
+            "seasons" => match (number("season_from"), number("season_to")) {
+                (Some(a), Some(b)) if a == b => format!("Season {a}"),
+                (Some(a), Some(b)) => format!("Seasons {a}–{b}"),
+                (Some(a), None) => format!("Seasons {a} onwards"),
+                (None, Some(b)) => format!("Seasons up to {b}"),
+                (None, None) => "Several seasons".to_owned(),
+            },
+            "season_part" => {
+                let mut out = match number("season") {
+                    Some(n) => format!("Season {n}, part"),
+                    None => "Part".to_owned(),
+                };
+                match (number("part"), number("parts")) {
+                    (Some(p), Some(t)) => out.push_str(&format!(" {p} of {t}")),
+                    (Some(p), None) => out.push_str(&format!(" {p}")),
+                    (None, _) if out == "Part" => out = "Part of a season".to_owned(),
+                    (None, _) => out = out.trim_end_matches(", part").to_owned() + " (part)",
+                }
+                out
+            }
+            _ => return None,
+        })
     }
 }
 
@@ -527,5 +590,64 @@ mod tests {
         let again = validate_work(Category::FilmTv, &work.to_draft(), "", true).unwrap();
         assert_eq!(again, input);
         assert_eq!(work.value("kind"), Some(Value::from("film")));
+    }
+
+    #[test]
+    fn package_contents_labels() {
+        let copy = |details: serde_json::Value| Copy {
+            id: 1,
+            work_id: 1,
+            format: Format::BluRay,
+            platform: None,
+            storefront: None,
+            edition: None,
+            identifier: None,
+            condition: None,
+            location: None,
+            notes: None,
+            details: details.as_object().unwrap().clone(),
+            photos: Vec::new(),
+            version: 1,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        let label = |d| copy(d).contents_label();
+        assert_eq!(label(serde_json::json!({})), None);
+        assert_eq!(
+            label(serde_json::json!({"contents": "complete_series"})).unwrap(),
+            "Complete series"
+        );
+        assert_eq!(
+            label(serde_json::json!({"contents": "season", "season": 2})).unwrap(),
+            "Season 2"
+        );
+        assert_eq!(
+            label(serde_json::json!({"contents": "season"})).unwrap(),
+            "One season"
+        );
+        assert_eq!(
+            label(serde_json::json!({"contents": "seasons", "season_from": 1, "season_to": 3}))
+                .unwrap(),
+            "Seasons 1–3"
+        );
+        assert_eq!(
+            label(
+                serde_json::json!({"contents": "season_part", "season": 1, "part": 2, "parts": 2})
+            )
+            .unwrap(),
+            "Season 1, part 2 of 2"
+        );
+        assert_eq!(
+            label(serde_json::json!({"contents": "season_part", "season": 1, "part": 1})).unwrap(),
+            "Season 1, part 1"
+        );
+        assert_eq!(
+            label(serde_json::json!({"contents": "season_part"})).unwrap(),
+            "Part of a season"
+        );
+        assert_eq!(
+            copy(serde_json::json!({"contents": "season", "season": 2})).summary(Category::FilmTv),
+            "Blu-ray · Season 2"
+        );
     }
 }

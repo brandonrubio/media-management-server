@@ -72,8 +72,12 @@ pub fn run(config: Config) -> Result<ServerHandle, String> {
         .map_err(|e| format!("cannot create {}: {e}", config.data_dir.display()))?;
     // One store connection per worker thread.
     let mut states = Vec::with_capacity(config.workers);
+    // Shared, so the lookup memory and Open Library's pace cover them all.
+    let cover_lookup = app::cover_lookup(&config);
     for _ in 0..config.workers.max(1) {
-        states.push(App::open(Arc::clone(&config))?);
+        let mut state = App::open(Arc::clone(&config))?;
+        state.cover_lookup.clone_from(&cover_lookup);
+        states.push(state);
     }
     let listener = TcpListener::bind(&config.bind)
         .map_err(|e| format!("cannot listen on {}: {e}", config.bind))?;

@@ -219,15 +219,18 @@ struct FieldSchema: Decodable, Hashable, Identifiable, Sendable {
     let kind: FieldKind
     /// "always", "physical", "storefront" or a list of format keys, from the server.
     let appliesTo: [String]
-    /// Only asked when this other flag field is ticked.
+    /// Only asked when this other field is set: a ticked flag or, with
+    /// `dependsValues`, a choice with one of those values.
     let dependsOn: String?
+    let dependsValues: [String]?
 
     var id: String { key }
 
     init(key: String, label: String, required: Bool = false, hint: String? = nil, kind: FieldKind,
-         appliesTo: [String] = ["always"], dependsOn: String? = nil) {
+         appliesTo: [String] = ["always"], dependsOn: String? = nil, dependsValues: [String]? = nil) {
         self.appliesTo = appliesTo
         self.dependsOn = dependsOn
+        self.dependsValues = dependsValues
         self.key = key
         self.label = label
         self.required = required
@@ -239,6 +242,7 @@ struct FieldSchema: Decodable, Hashable, Identifiable, Sendable {
         case key, label, required, hint, kind
         case appliesTo = "applies_to"
         case dependsOn = "depends_on"
+        case dependsValues = "depends_values"
     }
 
     init(from decoder: Decoder) throws {
@@ -254,6 +258,7 @@ struct FieldSchema: Decodable, Hashable, Identifiable, Sendable {
             appliesTo = (try? c.decode([String].self, forKey: .appliesTo)) ?? ["always"]
         }
         dependsOn = try c.decodeIfPresent(String.self, forKey: .dependsOn)
+        dependsValues = try c.decodeIfPresent([String].self, forKey: .dependsValues)
     }
 }
 

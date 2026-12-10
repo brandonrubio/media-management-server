@@ -23,8 +23,21 @@ services:
       - MEDIA_AUTH_USER
       - MEDIA_MAX_UPLOAD_MB
       - MEDIA_AUTH_PASSWORD_FILE=/run/secrets/media_auth_password
+      # Fill in the add form from photos (docs/autofill.md). To use Claude,
+      # put an Anthropic API key in secrets/media_autofill_token, export
+      # MEDIA_AUTOFILL=anthropic, and uncomment the lines marked "autofill".
+      - MEDIA_AUTOFILL
+      - MEDIA_AUTOFILL_MODEL
+      - MEDIA_AUTOFILL_BOOK_LOOKUP
+      # - MEDIA_AUTOFILL_TOKEN_FILE=/run/secrets/media_autofill_token  # autofill
+      # Official cover art (docs/covers.md). For film and TV covers, put a
+      # TMDB API key in secrets/media_tmdb_token and uncomment the "tmdb" lines.
+      - MEDIA_COVER_LOOKUP
+      # - MEDIA_TMDB_TOKEN_FILE=/run/secrets/media_tmdb_token  # tmdb
     secrets:
       - media_auth_password
+      # - media_autofill_token  # autofill
+      # - media_tmdb_token  # tmdb
     ports:
       # VPS: only the local reverse proxy (Caddy, nginx) should reach the app.
       # LAN: change to "8080:8080" so other devices can connect.
@@ -35,6 +48,10 @@ services:
 secrets:
   media_auth_password:
     file: ./secrets/media_auth_password
+  # media_autofill_token:  # autofill
+  #   file: ./secrets/media_autofill_token  # autofill
+  # media_tmdb_token:  # tmdb
+  #   file: ./secrets/media_tmdb_token  # tmdb
 
 volumes:
   media-data:

@@ -1,6 +1,6 @@
 // axe-core on every page and state: empty, filled, filtered, with errors.
 import { test, expect } from '@playwright/test';
-import { expectAccessible, expectNoScript, seedFilm } from './helpers';
+import { PNG, expectAccessible, expectNoScript, seedFilm } from './helpers';
 
 // axe runs as an injected script, so these checks turn JavaScript on and
 // bypass the CSP. expectNoScript still proves the pages themselves have none.
@@ -66,4 +66,31 @@ test('forms with errors pass WCAG 2.2 AA checks', async ({ page }) => {
   await page.getByRole('button', { name: 'Create token' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expectAccessible(page);
+});
+
+test('filling in from photos passes WCAG 2.2 AA checks', async ({ page }) => {
+  await page.goto('/works/new?category=book');
+  const scan = page.getByRole('group', { name: 'Fill in from photos' });
+  await expect(scan).toBeVisible();
+
+  // Nothing chosen: the error is linked to the first photo field.
+  await page.getByRole('button', { name: 'Fill in from photos' }).click();
+  await expect(page.getByRole('alert')).toContainText('Take or choose a photo');
+  await expect(page.getByLabel('Front')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveTitle(/^Error: /);
+  await expectAccessible(page);
+
+  // A photo of the spine fills in the form and is kept for the copy.
+  await page.getByLabel('Spine').setInputFiles({ name: 'spine.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: 'Fill in from photos' }).click();
+  await expect(page.getByRole('status')).toContainText('Check every field before adding.');
+  await expect(page.getByLabel('Title (required)')).toHaveValue('Sample title from photos');
+  await expect(page.getByLabel(/Save the photo from/)).toBeChecked();
+  await expectNoScript(page);
+  await expectAccessible(page);
+
+  await page.getByRole('group', { name: /Format/ }).getByLabel('Paperback', { exact: true }).check();
+  await page.getByRole('button', { name: 'Add title' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sample title from photos');
+  await expect(page.getByRole('link', { name: /Describe photo 1/ })).toBeVisible();
 });

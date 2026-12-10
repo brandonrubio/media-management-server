@@ -2,10 +2,13 @@
 //! shared by the server, the CLI, the MCP server and the desktop app.
 
 pub mod archive;
+pub mod autofill;
 #[cfg(feature = "net")]
 pub mod client;
+pub mod cover_lookup;
 pub mod covers;
 pub mod integrations;
+pub mod isbn;
 pub mod model;
 pub mod photos;
 pub mod query;

@@ -45,7 +45,7 @@ Each line is one work, exactly as the API returns it:
  "version": 2, "created_at": "…", "updated_at": "…"}
 ```
 
-- **Work** = the title itself (a film, a TV season, a book, a game).
+- **Work** = the title itself (a film, a TV show, a book, a game).
   **Copy** = one thing you own in one format, physical or digital. A film on DVD
   and 4K UHD is one work with two copies.
 - Categories: `film_tv`, `book`, `graphic_novel`, `video_game`, `other`.

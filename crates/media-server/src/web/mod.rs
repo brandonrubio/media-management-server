@@ -6,6 +6,8 @@ pub mod pages;
 pub mod settings_pages;
 
 use media_core::archive;
+use media_core::autofill::{ScanPhoto, Side, Suggestion};
+use media_core::cover_lookup::Proposed;
 use media_core::model::{
     Category, CoverSource, CoverStatus, Draft, FieldError, FieldKind, FieldSpec, Work,
     validate_copy, validate_work,
@@ -19,7 +21,8 @@ use crate::app::{App, AppError, AppResult, parse_id};
 use crate::http::{Form, Method, Request, Response};
 use html::Notice;
 use pages::{
-    CopyFormPage, CoverReviewPage, ExternalLink, IndexPage, WorkFormMode, WorkFormPage, WorkPage,
+    CopyFormPage, CoverReviewPage, ExternalLink, IndexPage, ScanState, WorkFormMode, WorkFormPage,
+    WorkPage,
 };
 
 const STYLESHEET: &str = include_str!("../../static/style.css");
@@ -124,6 +127,7 @@ fn dispatch(app: &mut App, req: &Request) -> AppResult<Response> {
         }
         ["works", "new"] if get => new_work(app, req),
         ["works"] if post => create_work(app, req),
+        ["works", "new", "scan"] if post => scan_work(app, req),
         ["works", id] if get => show_work(app, req, parse_id(id)?),
         ["works", id] if post => update_work(app, req, parse_id(id)?),
         ["works", id, "edit"] if get => edit_work(app, parse_id(id)?),
@@ -132,6 +136,7 @@ fn dispatch(app: &mut App, req: &Request) -> AppResult<Response> {
         ["works", id, "copies", "new"] if get => new_copy(app, parse_id(id)?),
         ["works", id, "copies"] if post => create_copy(app, req, parse_id(id)?),
         ["works", id, "covers"] if post => upload_cover(app, req, parse_id(id)?),
+        ["works", id, "covers", "find"] if post => find_cover_online(app, parse_id(id)?),
         ["copies", id, "edit"] if get => edit_copy(app, parse_id(id)?),
         ["copies", id] if post => update_copy(app, req, parse_id(id)?),
         ["copies", id, "delete"] if get => confirm_delete_copy(app, parse_id(id)?),
@@ -241,6 +246,10 @@ fn new_work(app: &mut App, req: &Request) -> AppResult<Response> {
             copy: &Draft::new(),
             errors: &[],
             known_platforms: &platforms,
+            scan: ScanState {
+                enabled: app.autofill.is_some(),
+                ..ScanState::default()
+            },
         }),
     ))
 }
@@ -255,6 +264,9 @@ fn create_work(app: &mut App, req: &Request) -> AppResult<Response> {
     let work = validate_work(category, &work_draft, "", false);
     let copy = validate_copy(category, &copy_draft, "copy_", false);
     let uploads = Upload::collect(&form, &["camera", "photos"]);
+    let pending = pending_names(app, &form);
+    let front = Some(form.text("pending_front")).filter(|f| pending.iter().any(|p| p == f));
+    let keep_pending = form.has("keep_scan_photos");
     let (work, copy, uploads) = match (work, copy, uploads) {
         (Ok(w), Ok(c), Ok(u)) => (w, c, u),
         (w, c, u) => {
@@ -271,20 +283,285 @@ fn create_work(app: &mut App, req: &Request) -> AppResult<Response> {
                     copy: &copy_draft,
                     errors: &errors,
                     known_platforms: &platforms,
+                    scan: ScanState {
+                        enabled: app.autofill.is_some(),
+                        pending: &pending,
+                        front,
+                        keep: keep_pending,
+                        summary: &[],
+                    },
                 }),
             ));
         }
     };
     let created = app.store.create_work(&work, &[copy])?;
+    let dir = pending_dir(app);
+    let mut photo_cover = false;
     if let Some(copy) = created.copies.first() {
+        if keep_pending {
+            for name in &pending {
+                let Ok(data) = media_core::photos::read(&dir, name) else {
+                    continue;
+                };
+                if let Some(kind) = ImageKind::sniff(&data) {
+                    let is_front = front == Some(name.as_str());
+                    let alt = is_front.then(|| format!("Front cover of {}", created.title));
+                    let photo = app.store.add_photo(
+                        copy.id,
+                        &NewImage {
+                            data: &data,
+                            kind,
+                            original_name: None,
+                            alt_text: alt.as_deref(),
+                            created_at: None,
+                        },
+                    )?;
+                    // Your own photo of the front shows your exact edition.
+                    if is_front {
+                        app.store.add_cover(
+                            created.id,
+                            &NewImage::new(&data, kind),
+                            &NewCover {
+                                source: CoverSource::Upload,
+                                source_photo_id: Some(photo.id),
+                                generator: None,
+                                status: CoverStatus::Accepted,
+                            },
+                        )?;
+                        photo_cover = true;
+                    }
+                }
+            }
+        }
         for upload in &uploads {
             app.store.add_photo(copy.id, &upload.image())?;
         }
     }
+    for name in &pending {
+        let _ = media_core::photos::remove(&dir, name);
+    }
+    // Also propose official cover art. A failed lookup never stops the add.
+    let found = propose_cover(app, created.id).unwrap_or(false);
+    let notice = match (photo_cover, found) {
+        (true, true) => "created-photo-cover-found",
+        (true, false) => "created-photo-cover",
+        (false, true) => "cover-found",
+        (false, false) => "created",
+    };
     Ok(Response::see_other(&format!(
-        "/works/{}?notice=created",
+        "/works/{}?notice={notice}",
         created.id
     )))
+}
+
+/// Looks for official cover art for a new title and saves it as pending. `Ok(true)` when one was found.
+fn propose_cover(app: &mut App, work_id: i64) -> Result<bool, String> {
+    let Some(lookup) = app.cover_lookup.clone() else {
+        return Ok(false);
+    };
+    let work = load_work(app, work_id).map_err(|_| "title not found".to_owned())?;
+    media_core::cover_lookup::propose_cover(app.store.as_mut(), lookup.as_ref(), &work)
+        .map(|p| matches!(p, Proposed::Added(_)))
+        .inspect_err(|e| eprintln!("cover lookup for title {work_id}: {e}"))
+}
+
+fn find_cover_online(app: &mut App, work_id: i64) -> AppResult<Response> {
+    let work = load_work(app, work_id)?;
+    let Some(lookup) = app.cover_lookup.clone() else {
+        return Err(AppError::NotFound);
+    };
+    let key =
+        match media_core::cover_lookup::propose_cover(app.store.as_mut(), lookup.as_ref(), &work) {
+            Ok(Proposed::Added(_)) => "cover-found-again",
+            Ok(Proposed::AlreadyHave) => "cover-already-have",
+            Ok(Proposed::NotFound) => "cover-not-found",
+            Err(e) => {
+                eprintln!("cover lookup for title {work_id}: {e}");
+                "cover-lookup-failed"
+            }
+        };
+    Ok(Response::see_other(&format!(
+        "/works/{work_id}?notice={key}#cover-heading"
+    )))
+}
+
+// ---------------------------------------------------------------------------
+// Photo autofill
+// ---------------------------------------------------------------------------
+
+/// Scan photos wait here until the title is added (or for a day).
+fn pending_dir(app: &App) -> std::path::PathBuf {
+    app.config.data_dir.join("pending")
+}
+
+/// How long unused scan photos are kept.
+const PENDING_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// The form's pending photo names that are safe and still on disk.
+fn pending_names(app: &App, form: &Form) -> Vec<String> {
+    let dir = pending_dir(app);
+    form.all("pending_photo")
+        .into_iter()
+        .filter(|name| {
+            let safe = !name.is_empty()
+                && !name.starts_with('.')
+                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.');
+            safe && dir.join(name).is_file()
+        })
+        .take(Side::ALL.len())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Deletes scan photos nobody came back for.
+fn remove_old_pending(dir: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > PENDING_MAX_AGE);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Makes an error from autofill read as a sentence.
+fn sentence(message: &str) -> String {
+    let message = message.trim();
+    let mut chars = message.chars();
+    let mut out: String = chars
+        .next()
+        .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default();
+    if !out.ends_with(['.', '!', '?']) {
+        out.push('.');
+    }
+    out
+}
+
+/// What the scan filled in, for the notice above the form.
+fn scan_summary(category: Category, suggestion: &Suggestion) -> Vec<String> {
+    if suggestion.is_empty() {
+        let mut lines = vec![
+            "Nothing could be read from the photos. Fill in the form yourself, or try again with sharper photos in good light."
+                .to_owned(),
+        ];
+        lines.extend(suggestion.notes.iter().cloned());
+        return lines;
+    }
+    let labels: Vec<&str> = category
+        .work_fields()
+        .iter()
+        .filter(|f| suggestion.work.contains_key(f.key))
+        .chain(
+            category
+                .copy_fields()
+                .iter()
+                .filter(|f| suggestion.copy.contains_key(f.key)),
+        )
+        .map(|f| f.label)
+        .collect();
+    let mut lines = vec![format!(
+        "Filled in from your photos: {}. Check every field before adding.",
+        labels.join(", ")
+    )];
+    lines.extend(suggestion.notes.iter().cloned());
+    lines
+}
+
+fn scan_work(app: &mut App, req: &Request) -> AppResult<Response> {
+    let form = req.form()?;
+    let Some(category) = Category::from_key(form.text("category")) else {
+        return Ok(Response::html(422, pages::choose_category(true)));
+    };
+    let Some(autofill) = app.autofill.clone() else {
+        return Ok(Response::see_other(&format!(
+            "/works/new?category={}",
+            category.key()
+        )));
+    };
+    let mut photos = Vec::new();
+    let mut errors = Vec::new();
+    for (side, (field, _)) in Side::ALL.into_iter().zip(pages::SCAN_SIDES) {
+        match Upload::collect(&form, &[field]) {
+            Ok(uploads) => photos.extend(uploads.into_iter().take(1).map(|u| ScanPhoto {
+                side,
+                data: u.data.to_vec(),
+                kind: u.kind,
+            })),
+            Err(error) => errors.push(FieldError::new("scan_front", error.message)),
+        }
+    }
+    if photos.is_empty() && errors.is_empty() {
+        errors.push(FieldError::new(
+            "scan_front",
+            "Take or choose a photo of the front, back or spine",
+        ));
+    }
+
+    // Keep the photos so they need not be chosen again.
+    let dir = pending_dir(app);
+    remove_old_pending(&dir);
+    let mut pending = Vec::new();
+    let mut front = None;
+    if !photos.is_empty() {
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| AppError::Store(StoreError::Backend(e.to_string())))?;
+        for photo in &photos {
+            let name = media_core::photos::store(&dir, &photo.data, photo.kind)
+                .map_err(|e| AppError::Store(StoreError::Backend(e.to_string())))?;
+            if photo.side == Side::Front {
+                front = Some(name.clone());
+            }
+            pending.push(name);
+        }
+    }
+
+    let mut work = Draft::new();
+    let mut copy = Draft::new();
+    let mut summary = Vec::new();
+    if errors.is_empty() {
+        match autofill.suggest(category, &photos) {
+            Ok(suggestion) => {
+                summary = scan_summary(category, &suggestion);
+                work = suggestion.work;
+                copy = suggestion.copy;
+            }
+            Err(message) => errors.push(FieldError::new(
+                "scan_front",
+                format!(
+                    "The form could not be filled in from the photos. {} Your photos are kept; you can fill in the form yourself.",
+                    sentence(&message)
+                ),
+            )),
+        }
+    }
+    let platforms = known_platforms(&app.store.list_works()?);
+    let status = if errors.is_empty() { 200 } else { 422 };
+    Ok(Response::html(
+        status,
+        pages::work_form(&WorkFormPage {
+            mode: WorkFormMode::New,
+            category,
+            work: &work,
+            copy: &copy,
+            errors: &errors,
+            known_platforms: &platforms,
+            scan: ScanState {
+                enabled: true,
+                pending: &pending,
+                front: front.as_deref(),
+                keep: true,
+                summary: &summary,
+            },
+        }),
+    ))
 }
 
 fn external_links(app: &mut App, work: &Work) -> Vec<ExternalLink> {
@@ -334,6 +611,10 @@ fn render_work(
             notice,
             links: &links,
             can_generate_covers: app.covers.is_some(),
+            can_find_covers: app
+                .cover_lookup
+                .as_ref()
+                .is_some_and(|l| l.covers(work.category)),
             error,
         }),
     ))
@@ -356,6 +637,7 @@ fn edit_work(app: &mut App, id: i64) -> AppResult<Response> {
             copy: &Draft::new(),
             errors: &[],
             known_platforms: &platforms,
+            scan: ScanState::default(),
         }),
     ))
 }
@@ -375,6 +657,7 @@ fn update_work(app: &mut App, req: &Request, id: i64) -> AppResult<Response> {
                 copy: &Draft::new(),
                 errors,
                 known_platforms: &[],
+                scan: ScanState::default(),
             }),
         )
     };

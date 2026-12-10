@@ -76,6 +76,7 @@ Browser apps on other origins must be listed in `MEDIA_CORS_ORIGINS`.
 | GET | `/photos/{id}/data` | The image |
 | POST | `/photos/{id}/generate-cover` | Make a cover from a photo ([covers](covers.md)); 501 when no generator is set up |
 | POST | `/works/{id}/covers` | Upload a cover image (raw body) |
+| POST | `/autofill` | Suggest field values from photos (`multipart/form-data`: `category`, `front`, `back`, `spine`); saves nothing; 501 when [autofill](autofill.md) is off |
 | GET, PATCH, DELETE | `/covers/{id}` | Cover details; `PATCH {"status": "accepted"}` |
 | GET | `/covers/{id}/data` | The image |
 | GET | `/facets?category=` | Counts by format, platform, storefront and genre |

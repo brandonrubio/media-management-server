@@ -51,8 +51,11 @@ fn field_json(spec: &FieldSpec, category: Category) -> Value {
         "applies_to": applies,
         "kind": kind_json(spec.kind, category),
     });
-    if let Some(flag) = spec.depends_on {
-        field["depends_on"] = json!(flag);
+    if let Some(other) = spec.depends_on {
+        field["depends_on"] = json!(other);
+        if !spec.depends_values.is_empty() {
+            field["depends_values"] = json!(spec.depends_values);
+        }
     }
     if !spec.hint.is_empty() {
         field["hint"] = json!(spec.hint);

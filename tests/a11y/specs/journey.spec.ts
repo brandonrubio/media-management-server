@@ -29,11 +29,17 @@ test('add, describe, cover, find, export and delete a film without JavaScript', 
   await page.getByLabel('Title (required)').fill('Blade Runner');
   await page.getByLabel('Year').fill('1982');
   await page.getByRole('radiogroup').or(page.getByRole('group', { name: /Format/ })).getByLabel('DVD').check();
-  await page.locator('input[name="photos"]').setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: PNG });
   await page.getByRole('button', { name: 'Add title' }).press('Enter');
   await expect(page.getByRole('status')).toHaveText('Title added.');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Blade Runner');
   await expectNoScript(page);
+
+  // With autofill on, the add form takes photos only at the top; add one
+  // from the title page instead.
+  await page.locator('input[name="photos"]').setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: PNG });
+  // The file picker is also named "Upload photos", so pick the submit button.
+  await page.locator('button[type="submit"]', { hasText: 'Upload photos' }).press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Photos added.');
 
   // A second format of the same title.
   await page.getByRole('link', { name: 'Add another copy or format' }).press('Enter');

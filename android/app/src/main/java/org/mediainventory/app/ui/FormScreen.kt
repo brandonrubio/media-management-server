@@ -53,10 +53,14 @@ fun fieldsToJson(fields: List<FieldSchema>, values: Map<String, String>): JsonOb
 
 /**
  * Whether a field is worth asking for now: format-specific fields follow the
- * chosen format, and dependent fields follow their tick box.
+ * chosen format, and dependent fields follow their tick box or choice.
  */
 fun isFieldVisible(field: FieldSchema, all: List<FieldSchema>, values: Map<String, String>): Boolean {
-    if (field.depends_on != null && values[field.depends_on] != "true") return false
+    if (field.depends_on != null) {
+        val other = values[field.depends_on]
+        val shown = field.depends_values?.contains(other) ?: (other == "true")
+        if (!shown) return false
+    }
     val applies = field.appliesList()
     if (applies == listOf("always")) return true
     val format = values["format"].orEmpty()

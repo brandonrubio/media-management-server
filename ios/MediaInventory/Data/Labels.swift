@@ -41,9 +41,13 @@ enum Labels {
 enum Forms {
     /// Turns typed values into the JSON the API expects; blanks are left out.
     /// Whether a field is worth asking for now: format-specific fields follow the
-    /// chosen format, and dependent fields follow their tick box.
+    /// chosen format, and dependent fields follow their tick box or choice.
     static func isVisible(_ field: FieldSchema, in fields: [FieldSchema], values: [String: String]) -> Bool {
-        if let flag = field.dependsOn, values[flag] != "true" { return false }
+        if let other = field.dependsOn {
+            let value = values[other]
+            let shown = field.dependsValues.map { $0.contains(value ?? "") } ?? (value == "true")
+            if !shown { return false }
+        }
         if field.appliesTo == ["always"] { return true }
         let format = values["format"] ?? ""
         guard !format.isEmpty else { return false }

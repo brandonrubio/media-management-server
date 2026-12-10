@@ -410,10 +410,17 @@ pub const CONDITIONS: &[(&str, &str)] = &[
 
 const FILM_KINDS: &[(&str, &str)] = &[
     ("film", "Film"),
-    ("tv_season", "TV season"),
-    ("tv_series", "Complete TV series"),
+    ("tv_series", "TV series"),
     ("miniseries", "Miniseries"),
     ("special", "Special or short"),
+];
+
+/// What a package of a TV show holds.
+pub const PACKAGE_CONTENTS: &[(&str, &str)] = &[
+    ("complete_series", "The whole series"),
+    ("season", "One season"),
+    ("seasons", "Several seasons"),
+    ("season_part", "Part of a season"),
 ];
 
 /// What kind of value a field holds.
@@ -484,8 +491,12 @@ pub struct FieldSpec {
     pub kind: FieldKind,
     pub required: bool,
     pub applies: Applies,
-    /// Only asked when this other (flag) field is ticked.
+    /// Only asked when this other field is set: a flag that is ticked or,
+    /// with `depends_values`, a choice that has one of those values.
     pub depends_on: Option<&'static str>,
+    /// The choice values of `depends_on` that show this field; empty when
+    /// `depends_on` is a flag.
+    pub depends_values: &'static [&'static str],
 }
 
 impl FieldSpec {
@@ -498,11 +509,19 @@ impl FieldSpec {
             required: false,
             applies: Applies::Always,
             depends_on: None,
+            depends_values: &[],
         }
     }
 
     const fn when(mut self, flag: &'static str) -> Self {
         self.depends_on = Some(flag);
+        self
+    }
+
+    /// Only asked when the choice field `choice` has one of `values`.
+    const fn when_choice(mut self, choice: &'static str, values: &'static [&'static str]) -> Self {
+        self.depends_on = Some(choice);
+        self.depends_values = values;
         self
     }
 
@@ -563,14 +582,10 @@ const GENRES: FieldSpec = FieldSpec::new("genres", "Genres", FieldKind::List)
 const IS_SERIES: FieldSpec = FieldSpec::new("is_series", "Part of a series", FieldKind::Flag);
 
 const FILM_TV_WORK: &[FieldSpec] = &[
-    title("For TV, the show's name. Put the season number below."),
+    title(
+        "For TV, the show's name. Say which seasons each package holds under “The copy you own”.",
+    ),
     FieldSpec::new("kind", "Kind", FieldKind::Choice(FILM_KINDS)),
-    FieldSpec::new(
-        "season",
-        "Season number",
-        FieldKind::Number { min: 0, max: 1000 },
-    )
-    .hint("For a TV season."),
     YEAR,
     creators("Directors", "Separate several with commas."),
     FieldSpec::new("cast", "Cast", FieldKind::List).hint("Main actors, separated by commas."),
@@ -663,15 +678,39 @@ const FILM_STOREFRONT: FieldSpec = FieldSpec::new("storefront", "Store", FieldKi
     .hint("Where the digital copy is from.")
     .only(Applies::Formats(&[Format::DigitalVideo]));
 
+const SEASON: FieldKind = FieldKind::Number { min: 0, max: 1000 };
+
 const FILM_TV_COPY: &[FieldSpec] = &[
     FORMAT,
     FILM_STOREFRONT,
+    FieldSpec::new(
+        "contents",
+        "What's in this package",
+        FieldKind::Choice(PACKAGE_CONTENTS),
+    )
+    .hint("For TV. Leave as “Not specified” for a film."),
+    FieldSpec::new("season", "Season", SEASON).when_choice("contents", &["season", "season_part"]),
+    FieldSpec::new("season_from", "From season", SEASON).when_choice("contents", &["seasons"]),
+    FieldSpec::new("season_to", "To season", SEASON).when_choice("contents", &["seasons"]),
+    FieldSpec::new("part", "Part", FieldKind::Number { min: 1, max: 100 })
+        .hint("e.g. 1 for “Season 1, Part 1”.")
+        .when_choice("contents", &["season_part"]),
+    FieldSpec::new(
+        "parts",
+        "Of how many parts",
+        FieldKind::Number { min: 1, max: 100 },
+    )
+    .hint("Leave empty if you don't know.")
+    .when_choice("contents", &["season_part"]),
     FieldSpec::new(
         "discs",
         "Number of discs",
         FieldKind::Number { min: 1, max: 500 },
     )
     .only(Applies::Physical),
+    BARCODE
+        .hint("The number under the barcode on the back. Filled in from a photo of the back.")
+        .only(Applies::Physical),
     CONDITION,
     LOCATION,
     NOTES,

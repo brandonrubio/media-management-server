@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use media_core::model::{
-    Category, Copy, Cover, CoverStatus, Draft, FieldError, FieldSpec, Format, Work,
+    Category, Copy, Cover, CoverSource, CoverStatus, Draft, FieldError, FieldSpec, Format, Work,
     condition_label, display_value, plain_text,
 };
 use media_core::photos::ACCEPTED_FORMATS;
@@ -454,6 +454,95 @@ pub struct WorkFormPage<'a> {
     pub copy: &'a Draft,
     pub errors: &'a [FieldError],
     pub known_platforms: &'a [String],
+    /// Photo autofill (new titles only).
+    pub scan: ScanState<'a>,
+}
+
+/// The "Fill in from photos" part of the add form.
+#[derive(Default)]
+pub struct ScanState<'a> {
+    /// Show the scan form (autofill is configured).
+    pub enabled: bool,
+    /// Scan photos kept on the server until the title is added.
+    pub pending: &'a [String],
+    /// Which of them is the front, used as the cover.
+    pub front: Option<&'a str>,
+    /// Whether "save the scan photos" is ticked.
+    pub keep: bool,
+    /// What the scan filled in, one paragraph each.
+    pub summary: &'a [String],
+}
+
+/// Form controls of the scan form, and where its errors point.
+pub const SCAN_SIDES: [(&str, &str); 3] = [
+    ("scan_front", "Front"),
+    ("scan_back", "Back"),
+    ("scan_spine", "Spine"),
+];
+
+fn scan_form(out: &mut String, category: Category, errors: &[FieldError]) {
+    let error = errors.iter().find(|e| e.field.starts_with("scan_"));
+    w!(
+        out,
+        "<form method=\"post\" action=\"/works/new/scan\" enctype=\"multipart/form-data\" novalidate>\n\
+         <input type=\"hidden\" name=\"category\" value=\"{}\">\n\
+         <fieldset id=\"scan\" class=\"field\">\n<legend>Fill in from photos</legend>\n\
+         <p class=\"hint\" id=\"scan-hint\">Do this first. Take a photo of the front, back and spine, \
+         or any of them, and the form below is filled in from what is printed on them. \
+         It can take up to a minute. Check every field before adding. JPEG, PNG or WebP images, up to 7 MB each.</p>\n",
+        category.key()
+    );
+    if let Some(error) = error {
+        w!(
+            out,
+            "<p class=\"error\" id=\"scan-error\"><strong>Error:</strong> {}</p>\n",
+            Esc(&error.message)
+        );
+    }
+    let (described, invalid) = if error.is_some() {
+        ("scan-hint scan-error", " aria-invalid=\"true\"")
+    } else {
+        ("scan-hint", "")
+    };
+    for (id, label) in SCAN_SIDES {
+        w!(
+            out,
+            "<div class=\"field\">\n<label for=\"{id}\">{label}</label>\n\
+             <input type=\"file\" id=\"{id}\" name=\"{id}\" accept=\"image/*\" capture=\"environment\" \
+             aria-describedby=\"{described}\"{invalid}>\n</div>\n"
+        );
+    }
+    out.push_str(
+        "</fieldset>\n<div class=\"actions\">\n<button type=\"submit\">Fill in from photos</button>\n</div>\n</form>\n",
+    );
+}
+
+fn pending_photos(out: &mut String, scan: &ScanState<'_>, errors: &[FieldError]) {
+    if scan.pending.is_empty() {
+        return;
+    }
+    for name in scan.pending {
+        w!(
+            out,
+            "<input type=\"hidden\" name=\"pending_photo\" value=\"{}\">\n",
+            Esc(name)
+        );
+    }
+    if let Some(front) = scan.front.filter(|f| scan.pending.iter().any(|p| p == f)) {
+        w!(
+            out,
+            "<input type=\"hidden\" name=\"pending_front\" value=\"{}\">\n",
+            Esc(front)
+        );
+    }
+    let mut label = match scan.pending.len() {
+        1 => "Save the photo from “Fill in from photos” with this copy".to_owned(),
+        n => format!("Save the {n} photos from “Fill in from photos” with this copy"),
+    };
+    if scan.front.is_some() {
+        label.push_str(", and use the front as the cover");
+    }
+    super::html::checkbox(out, "keep_scan_photos", &label, scan.keep, "", errors);
 }
 
 fn fields_block(
@@ -498,8 +587,19 @@ pub fn work_form(page: &WorkFormPage<'_>) -> String {
     w!(out, "<h1>{}</h1>\n", Esc(&heading));
     error_summary(&mut out, page.errors);
     let is_new = matches!(page.mode, WorkFormMode::New);
-    if !page.errors.is_empty() && is_new {
-        out.push_str("<p>Any photos you chose need to be selected again.</p>\n");
+    if !page.scan.summary.is_empty() {
+        out.push_str("<div class=\"notice\" role=\"status\">\n");
+        for line in page.scan.summary {
+            w!(out, "<p>{}</p>\n", Esc(line));
+        }
+        out.push_str("</div>\n");
+    }
+    let form_errors = page.errors.iter().any(|e| !e.field.starts_with("scan_"));
+    if form_errors && is_new && !page.scan.enabled {
+        out.push_str("<p>Any photos you chose below need to be selected again.</p>\n");
+    }
+    if is_new && page.scan.enabled {
+        scan_form(&mut out, c, page.errors);
     }
     w!(
         out,
@@ -540,7 +640,11 @@ pub fn work_form(page: &WorkFormPage<'_>) -> String {
             page.errors,
             page.known_platforms,
         );
-        photo_inputs(&mut out, "Photos of this copy (optional)", page.errors);
+        pending_photos(&mut out, &page.scan, page.errors);
+        // With autofill, photos are taken at the top of the form instead.
+        if !page.scan.enabled {
+            photo_inputs(&mut out, "Photos of this copy (optional)", page.errors);
+        }
         out.push_str("</fieldset>\n");
     }
     w!(
@@ -681,6 +785,8 @@ pub struct WorkPage<'a> {
     pub notice: Option<Notice>,
     pub links: &'a [ExternalLink],
     pub can_generate_covers: bool,
+    /// Official cover art can be looked up online for this title.
+    pub can_find_covers: bool,
     /// An error from the last photo or cover action, shown on its form.
     pub error: Option<(&'a str, &'a FieldError)>,
 }
@@ -846,19 +952,13 @@ fn copy_section(out: &mut String, page: &WorkPage<'_>, copy: &Copy, n: usize) {
             });
             w!(
                 out,
-                "<li>\n<figure>\n<a href=\"/photos/{id}\"><img src=\"/photos/{id}\" alt=\"{alt}\" loading=\"lazy\"></a>\n<figcaption>Photo {num}",
+                "<li>\n<figure>\n<a href=\"/photos/{id}\"><img src=\"/photos/{id}\" alt=\"{alt}\" loading=\"lazy\"></a>\n</figure>\n",
                 id = photo.id,
                 alt = Esc(&alt),
-                num = i + 1
             );
-            if let Some(name) = &photo.original_name {
-                w!(out, " ({})", Esc(name));
-            }
-            out.push_str(", added ");
-            timestamp(out, &photo.created_at);
             w!(
                 out,
-                "</figcaption>\n</figure>\n<ul class=\"inline-actions\">\n\
+                "<ul class=\"inline-actions\">\n\
                  <li><a href=\"/photos/{id}/edit\">Describe photo {num}<span class=\"visually-hidden\"> for screen readers</span></a></li>\n</ul>\n",
                 id = photo.id,
                 num = i + 1
@@ -931,8 +1031,12 @@ fn cover_section(out: &mut String, page: &WorkPage<'_>) {
         for cover in pending {
             w!(
                 out,
-                "<li><a href=\"/covers/{}/review\">Review cover made on ",
-                cover.id
+                "<li><a href=\"/covers/{}/review\">Review cover {} on ",
+                cover.id,
+                match (cover.source, cover.generator.as_deref()) {
+                    (CoverSource::Integration, Some(from)) => format!("from {}, found", Esc(from)),
+                    _ => "made".to_owned(),
+                }
             );
             timestamp(out, &cover.created_at);
             out.push_str("</a></li>\n");
@@ -987,8 +1091,22 @@ fn cover_section(out: &mut String, page: &WorkPage<'_>) {
     w!(
         out,
         "<input type=\"file\" id=\"cover\" name=\"cover\" accept=\"image/*\" aria-describedby=\"{described}\"{invalid}>\n</div>\n\
-         <div class=\"actions\">\n<button type=\"submit\">Upload cover</button>\n</div>\n</form>\n</section>\n"
+         <div class=\"actions\">\n<button type=\"submit\">Upload cover</button>\n</div>\n</form>\n"
     );
+    if page.can_find_covers {
+        w!(
+            out,
+            "<form method=\"post\" action=\"/works/{}/covers/find\">\n\
+             <p class=\"hint\" id=\"find-cover-hint\">Looks up the official cover art by title{}. You review it before it is used.</p>\n\
+             <div class=\"actions\">\n<button type=\"submit\" aria-describedby=\"find-cover-hint\">Find a cover online</button>\n</div>\n</form>\n",
+            work.id,
+            match work.category {
+                Category::FilmTv => " on TMDB",
+                _ => " and ISBN on Open Library",
+            }
+        );
+    }
+    out.push_str("</section>\n");
 }
 
 pub struct CoverReviewPage<'a> {
@@ -1024,6 +1142,13 @@ pub fn cover_review(page: &CoverReviewPage<'_>) -> String {
         cover.id,
         Esc(&title)
     );
+    if let (CoverSource::Integration, Some(from)) = (cover.source, cover.generator.as_deref()) {
+        w!(
+            out,
+            "<p>Found on {}. It may show a different edition or season from yours.</p>\n",
+            Esc(from)
+        );
+    }
     out.push_str("<p>Check the title, names and artwork against your copy before accepting it.</p>\n<div class=\"actions\">\n");
     if cover.status != CoverStatus::Accepted {
         w!(

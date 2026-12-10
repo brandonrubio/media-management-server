@@ -133,7 +133,8 @@ pub fn import_into<S: Store + ?Sized>(
                     .split(|b| *b == b'\n')
                     .filter(|l| !l.iter().all(u8::is_ascii_whitespace))
                 {
-                    let work: Work = serde_json::from_slice(line)?;
+                    let mut work: Work = serde_json::from_slice(line)?;
+                    work.move_season_to_copies();
                     let restored = store.restore_work(&work)?;
                     report.works += 1;
                     report.copies += restored.copies.len();
